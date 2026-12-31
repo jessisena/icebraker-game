@@ -157,5 +157,18 @@
     "deckHeading": "{{name}}, elige tu carta",
     "colorHeading": "Y un color",
     "takenBy": "{{label}}, ya es de {{owner}}"
+  },
+  "awards": {
+    "heading": "Premios",
+    "crowdFavourite": { "title": "Favorito del público", "description": "Más respuestas con 👍" },
+    "onFire": { "title": "En racha", "description": "La racha más larga de 👍 seguidos" },
+    "explorer": { "title": "Espíritu explorador", "description": "Respondió en más categorías" },
+    "braveSoul": { "title": "Alma valiente", "description": "Más preguntas de Fuego y Sombra" },
+    "comeback": { "title": "Remontada", "description": "La mayor subida en la última ronda" },
+    "mindReader": { "title": "Telepatía", "description": "Más puntos adivinando a su pareja" },
+    "mostLikely": {
+      "title": "Todas las miradas",
+      "description": "Quien más salió en «¿Quién de nosotros…?»"
+    }
   }
 }

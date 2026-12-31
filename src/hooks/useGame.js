@@ -17,9 +17,9 @@ import {
 } from '../assets/questions'
 import useLocalStorage from './useLocalStorage'
 import { avatars, colors } from '../data/options'
-import { STORAGE_VERSION } from '../data/ratings'
-import { rankPlayers } from '../game/scoring'
-import { toRemainingIds, fromRemainingIds } from '../game/pool'
+import { STORAGE_VERSION, ENTRY_KIND, ROUND_OPTIONS, DEFAULT_ROUNDS } from '../data/ratings'
+import { rankPlayers, currentRound } from '../game/scoring'
+import { toRemainingIds, fromRemainingIds, questionKey } from '../game/pool'
 import { exitApp, tap, buzz } from '../native/platform'
 
 const INITIAL_QUESTIONS = {
@@ -52,6 +52,8 @@ export default function useGame() {
     []
   )
   const customCategories = storedCustomCategories ?? []
+  const [storedRounds, setRounds, removeRounds] = useLocalStorage('gameRounds', DEFAULT_ROUNDS)
+  const rounds = ROUND_OPTIONS.includes(storedRounds) ? storedRounds : DEFAULT_ROUNDS
   const [gameStarted, setGameStarted] = useState(false)
   const [phase, setPhase] = useState('selecting-mode')
   const [storedCurrentPlayer, setCurrentPlayer, removeCurrentPlayer] = useLocalStorage(
@@ -107,7 +109,7 @@ export default function useGame() {
       setPhase('selecting-mode')
       return
     }
-    setPhase(remainingInMode(categoryQuestions) === 0 ? 'game-over' : 'selecting-category')
+    setPhase(isGameOver(ratings, categoryQuestions) ? 'game-over' : 'selecting-category')
   }, [players]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -122,6 +124,10 @@ export default function useGame() {
 
   function remainingInMode(pool) {
     return Object.keys(filteredCategories).reduce((sum, key) => sum + (pool[key]?.length || 0), 0)
+  }
+
+  function isGameOver(nextRatings, pool) {
+    return currentRound(nextRatings, playerCount) > rounds || remainingInMode(pool) === 0
   }
 
   const calculateAvailableCounts = () => {
@@ -182,8 +188,19 @@ export default function useGame() {
     })
   }
 
-  const startGame = ({ players: playerArray, mode: gameMode, customCategories: picked = [] }) => {
+  const startGame = ({
+    players: playerArray,
+    mode: gameMode,
+    customCategories: picked = [],
+    rounds: pickedRounds = DEFAULT_ROUNDS,
+  }) => {
+    if (!ROUND_OPTIONS.includes(pickedRounds)) {
+      throw new Error(
+        `startGame: rounds must be one of ${ROUND_OPTIONS.join(', ')} (got ${pickedRounds})`
+      )
+    }
     setPlayers(playerArray)
+    setRounds(pickedRounds)
     setRatings(Object.fromEntries(playerArray.map((p) => [p.name, []])))
     setMode(gameMode)
     setCustomCategories(gameMode === 'custom' ? picked : [])
@@ -218,6 +235,7 @@ export default function useGame() {
     removeCustomCategories()
     removeCurrentPlayer()
     removeSavedRemaining()
+    removeRounds()
     setCategoryQuestions({ ...INITIAL_QUESTIONS })
     setPhase('selecting-mode')
     setPlayerWhoAnswered(null)
@@ -306,24 +324,28 @@ export default function useGame() {
     setPhase('showing-rating')
   }
 
-  const submitRating = (rating) => {
+  const submitRating = (value) => {
     tap()
-    setRatings((prev) => ({
-      ...prev,
-      [playerWhoAnswered]: [...(prev[playerWhoAnswered] || []), rating],
-    }))
+    const { category, question } = drawn.current ?? {}
+    const entry = {
+      value,
+      category: category ?? selectedCategory,
+      questionId: question ? questionKey(question) : null,
+      kind: ENTRY_KIND.answer,
+    }
+    const nextRatings = {
+      ...ratings,
+      [playerWhoAnswered]: [...(ratings[playerWhoAnswered] || []), entry],
+    }
+    setRatings(nextRatings)
 
-    const nextPlayer = (currentPlayer + 1) % players.length
-    setCurrentPlayer(nextPlayer)
+    drawn.current = null
+    setCurrentPlayer((currentPlayer + 1) % players.length)
     setPlayerWhoAnswered(null)
     setSelectedDecade(null)
 
     withTransition(() => {
-      if (remainingInMode(categoryQuestions) === 0) {
-        setPhase('game-over')
-        return
-      }
-      setPhase('selecting-category')
+      setPhase(isGameOver(nextRatings, categoryQuestions) ? 'game-over' : 'selecting-category')
     })
   }
 
@@ -410,6 +432,7 @@ export default function useGame() {
   }
 
   const sortedPlayers = Array.isArray(players) ? rankPlayers(players, ratings) : []
+  const round = Math.min(currentRound(ratings, playerCount), rounds)
 
   return {
     gameStarted,
@@ -428,6 +451,9 @@ export default function useGame() {
     ratings,
     mode,
     customCategories,
+    rounds,
+    round,
+    isFinalRound: round === rounds,
     filteredCategories,
     sortedPlayers,
     startGame,

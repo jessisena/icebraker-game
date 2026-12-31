@@ -4,11 +4,19 @@ import { I18nextProvider } from 'react-i18next'
 import i18n from '../i18n'
 import useGame from './useGame'
 import { avatars, colors } from '../data/options'
-import { RATING, STORAGE_VERSION } from '../data/ratings'
+import { RATING, STORAGE_VERSION, ENTRY_KIND } from '../data/ratings'
+import * as questionBank from '../assets/questions'
 
 const wrapper = ({ children }) => <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
 
 const makePlayer = (name, avatar = 'eye', color = '#e0525e') => ({ name, avatar, color })
+
+const answer = (value, category = 'spark') => ({
+  value,
+  category,
+  questionId: `${category}-1`,
+  kind: ENTRY_KIND.answer,
+})
 
 const FOUR_PLAYERS = [
   makePlayer('Alice', 'eye', '#e0525e'),
@@ -113,12 +121,13 @@ describe('useGame — session restore', () => {
   it('keeps saved ratings when the storage version matches', () => {
     const players = [makePlayer('Alice'), makePlayer('Bob', 'key', '#3fc1d4')]
     localStorage.setItem('gamePlayers', JSON.stringify(players))
-    localStorage.setItem('playerRatings', JSON.stringify({ Alice: [2, 1], Bob: [0] }))
+    const saved = { Alice: [answer(2), answer(1)], Bob: [answer(0)] }
+    localStorage.setItem('playerRatings', JSON.stringify(saved))
     localStorage.setItem('gameMode', JSON.stringify('couples'))
 
     const { result } = renderHook(() => useGame(), { wrapper })
 
-    expect(result.current.ratings).toEqual({ Alice: [2, 1], Bob: [0] })
+    expect(result.current.ratings).toEqual(saved)
     expect(result.current.players).toEqual(players)
   })
 
@@ -169,7 +178,11 @@ describe('useGame — resuming an in-progress game', () => {
     expect(result.current.phase).toBe('selecting-category')
     expect(result.current.currentPlayer).toBe(2)
     expect(result.current.categoryQuestions.spark).toEqual(remaining)
-    expect(result.current.ratings).toMatchObject({ Alice: [2], Bob: [2], Carol: [] })
+    expect(result.current.ratings).toMatchObject({
+      Alice: [{ value: 2, kind: ENTRY_KIND.answer }],
+      Bob: [{ value: 2, kind: ENTRY_KIND.answer }],
+      Carol: [],
+    })
   })
 
   it('keeps the turn when the app is closed mid-question', () => {
@@ -496,9 +509,9 @@ describe('useGame — sortedPlayers', () => {
   it('ranks 3 players by total points descending', () => {
     const threePlayers = [makePlayer('Alice'), makePlayer('Bob'), makePlayer('Carol')]
     const ratings = {
-      Alice: [2, 1, 2],
-      Bob: [1, 0, 1],
-      Carol: [2, 2, 2],
+      Alice: [answer(2), answer(1), answer(2)],
+      Bob: [answer(1), answer(0), answer(1)],
+      Carol: [answer(2), answer(2), answer(2)],
     }
     localStorage.setItem('gamePlayers', JSON.stringify(threePlayers))
     localStorage.setItem('playerRatings', JSON.stringify(ratings))
@@ -618,26 +631,27 @@ describe('useGame — custom mode', () => {
     expect(Object.keys(result.current.filteredCategories).sort()).toEqual(['dilemma', 'heat'])
   })
 
-  it('ends the game once the custom pools are exhausted', () => {
+  it('ends the game early once the custom pools are exhausted', () => {
+    const players = FOUR_PLAYERS.slice(0, 2)
+    localStorage.setItem('storageVersion', String(STORAGE_VERSION))
+    localStorage.setItem('gamePlayers', JSON.stringify(players))
+    localStorage.setItem('gameMode', JSON.stringify('custom'))
+    localStorage.setItem('gameCustomCategories', JSON.stringify(['dilemma']))
+    localStorage.setItem(
+      'gameRemaining',
+      JSON.stringify({ dilemma: [questionBank.dilemma[0].id, questionBank.dilemma[1].id] })
+    )
     const { result } = renderHook(() => useGame(), { wrapper })
 
-    act(() => {
-      result.current.startGame({
-        players: FOUR_PLAYERS,
-        mode: 'custom',
-        customCategories: ['dilemma'],
-      })
-    })
-
-    const poolSize = result.current.categoryQuestions.dilemma.length
-    for (let i = 0; i < poolSize; i++) {
+    for (let i = 0; i < 2; i++) {
       expect(result.current.phase).toBe('selecting-category')
       act(() => result.current.handleCategorySelect('dilemma'))
       act(() => result.current.proceedToRating())
-      act(() => result.current.submitRating(1))
+      act(() => result.current.submitRating(RATING.neutral))
     }
 
     expect(result.current.categoryQuestions.dilemma).toHaveLength(0)
+    expect(result.current.round).toBe(2)
     expect(result.current.phase).toBe('game-over')
   })
 
@@ -672,5 +686,164 @@ describe('useGame — blocked storage', () => {
 
     vi.unstubAllGlobals()
     warnSpy.mockRestore()
+  })
+})
+
+describe('useGame — rounds', () => {
+  beforeEach(() => {
+    clearGameStorage()
+    i18n.changeLanguage('en')
+    localStorage.setItem('storageVersion', String(STORAGE_VERSION))
+  })
+
+  const playTurn = (result, category = 'spark', value = RATING.good) => {
+    act(() => result.current.handleCategorySelect(category))
+    act(() => result.current.proceedToRating())
+    act(() => result.current.submitRating(value))
+  }
+
+  it('defaults to 5 rounds and starts in round 1', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players: FOUR_PLAYERS, mode: 'friends' }))
+
+    expect(result.current.rounds).toBe(5)
+    expect(result.current.round).toBe(1)
+    expect(result.current.isFinalRound).toBe(false)
+  })
+
+  it('rejects a round count that is not an option', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+
+    expect(() =>
+      act(() => result.current.startGame({ players: FOUR_PLAYERS, mode: 'friends', rounds: 4 }))
+    ).toThrow(/rounds must be one of 3, 5, 8 \(got 4\)/)
+  })
+
+  it('advances the round once every player has answered', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players: FOUR_PLAYERS, mode: 'friends', rounds: 3 }))
+
+    for (let i = 0; i < 3; i++) playTurn(result)
+    expect(result.current.round).toBe(1)
+    playTurn(result)
+    expect(result.current.round).toBe(2)
+    expect(result.current.currentPlayer).toBe(0)
+  })
+
+  it('ends the game after the chosen number of rounds', () => {
+    const players = FOUR_PLAYERS.slice(0, 2)
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players, mode: 'couples', rounds: 3 }))
+
+    for (let turn = 0; turn < 5; turn++) {
+      playTurn(result)
+      expect(result.current.phase).toBe('selecting-category')
+    }
+    expect(result.current.isFinalRound).toBe(true)
+
+    playTurn(result)
+
+    expect(result.current.phase).toBe('game-over')
+    expect(result.current.round).toBe(3)
+    expect(result.current.sortedPlayers.map((p) => p.turns)).toEqual([3, 3])
+  })
+
+  it('resumes at game over when the saved rounds are complete', () => {
+    const players = FOUR_PLAYERS.slice(0, 2)
+    localStorage.setItem('gamePlayers', JSON.stringify(players))
+    localStorage.setItem('gameMode', JSON.stringify('couples'))
+    localStorage.setItem('gameRounds', JSON.stringify(3))
+    localStorage.setItem(
+      'playerRatings',
+      JSON.stringify({
+        Alice: [answer(2), answer(2), answer(2)],
+        Bob: [answer(1), answer(1), answer(1)],
+      })
+    )
+
+    const { result } = renderHook(() => useGame(), { wrapper })
+
+    expect(result.current.rounds).toBe(3)
+    expect(result.current.phase).toBe('game-over')
+  })
+
+  it('falls back to the default when the saved rounds are not an option', () => {
+    localStorage.setItem('gamePlayers', JSON.stringify(FOUR_PLAYERS))
+    localStorage.setItem('gameMode', JSON.stringify('friends'))
+    localStorage.setItem('gameRounds', JSON.stringify(42))
+
+    const { result } = renderHook(() => useGame(), { wrapper })
+
+    expect(result.current.rounds).toBe(5)
+  })
+
+  it('replayGame keeps the rounds and starts again from round 1', () => {
+    const players = FOUR_PLAYERS.slice(0, 2)
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players, mode: 'couples', rounds: 8 }))
+    playTurn(result)
+    playTurn(result)
+
+    act(() => result.current.replayGame())
+
+    expect(result.current.rounds).toBe(8)
+    expect(result.current.round).toBe(1)
+  })
+
+  it('resetGame forgets the rounds', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players: FOUR_PLAYERS, mode: 'friends', rounds: 3 }))
+
+    act(() => result.current.resetGame())
+    act(() => result.current.confirmModal.onConfirm())
+
+    expect(localStorage.getItem('gameRounds')).toBeNull()
+  })
+})
+
+describe('useGame — rating entries', () => {
+  beforeEach(() => {
+    clearGameStorage()
+    i18n.changeLanguage('en')
+    localStorage.setItem('storageVersion', String(STORAGE_VERSION))
+  })
+
+  it('stores the vote with its category and question id', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players: FOUR_PLAYERS, mode: 'friends' }))
+
+    act(() => result.current.handleCategorySelect('roots'))
+    const questionId = result.current.currentQuestion.id
+    act(() => result.current.submitRating(RATING.neutral))
+
+    expect(result.current.ratings.Alice).toEqual([
+      { value: RATING.neutral, category: 'roots', questionId, kind: ENTRY_KIND.answer },
+    ])
+  })
+
+  it('stores the category a surprise question came from, not "all"', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players: FOUR_PLAYERS, mode: 'friends' }))
+
+    act(() => result.current.handleCategorySelect('all'))
+    const questionId = result.current.currentQuestion.id
+    act(() => result.current.submitRating(RATING.good))
+
+    const [entry] = result.current.ratings.Alice
+    expect(entry.category).not.toBe('all')
+    expect(questionBank[entry.category].map((q) => q.id)).toContain(questionId)
+  })
+
+  it('stores a song with the music category and its song key', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players: FOUR_PLAYERS, mode: 'friends' }))
+
+    act(() => result.current.handleCategorySelect('decadesTape'))
+    act(() => result.current.handleDecadeSelect(1980))
+    act(() => result.current.submitRating(RATING.bad))
+
+    const [entry] = result.current.ratings.Alice
+    expect(entry.category).toBe('decadesTape')
+    expect(entry.questionId).toMatch(/^198\d\|.+\|.+$/)
   })
 })

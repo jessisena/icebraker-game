@@ -121,7 +121,7 @@
   },
   "gameOver": {
     "title": "¡Juego terminado!",
-    "subtitle": "Todas las preguntas respondidas",
+    "subtitle": "Así ha terminado la partida",
     "replay": "Jugar de nuevo",
     "changePlayers": "Cambiar jugadores"
   },

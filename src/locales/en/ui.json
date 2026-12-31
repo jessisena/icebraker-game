@@ -121,7 +121,7 @@
   },
   "gameOver": {
     "title": "Game over!",
-    "subtitle": "All questions answered",
+    "subtitle": "Here's how it ended",
     "replay": "Play again",
     "changePlayers": "Change players"
   },

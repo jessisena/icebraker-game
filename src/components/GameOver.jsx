@@ -6,7 +6,74 @@ import styles from './GameOver.module.css'
 
 const MEDALS = ['🥇', '🥈', '🥉']
 
-export default function GameOver({ players, onReplay, onReset }) {
+const AWARD_EMOJI = {
+  crowdFavourite: '👏',
+  onFire: '🔥',
+  explorer: '🧭',
+  braveSoul: '🦁',
+  comeback: '🚀',
+  mindReader: '🔮',
+  mostLikely: '😏',
+}
+
+function Awards({ awards, players }) {
+  const { t } = useTranslation()
+  if (awards.length === 0) return null
+
+  return (
+    <section className={styles.awards} aria-labelledby="awards-heading">
+      <h2 id="awards-heading" className={styles.awardsHeading}>
+        {t('awards.heading')}
+      </h2>
+      <ul className={styles.awardList}>
+        {awards.map(({ key, playerName }) => {
+          const winner = players.find((p) => p.name === playerName)
+          return (
+            <li key={key} className={styles.award}>
+              <span className={styles.awardEmoji} aria-hidden="true">
+                {AWARD_EMOJI[key]}
+              </span>
+              <div className={styles.awardText}>
+                <h3 className={styles.awardTitle}>{t(`awards.${key}.title`)}</h3>
+                <p className={styles.awardDescription}>{t(`awards.${key}.description`)}</p>
+              </div>
+              <div className={styles.winner}>
+                <AvatarGlyph name={winner.avatar} color={winner.color} size="sm" />
+                <span className={styles.winnerName} style={{ color: winner.color }}>
+                  {winner.name}
+                </span>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+const rankedPlayerShape = PropTypes.shape({
+  name: PropTypes.string.isRequired,
+  avatar: PropTypes.string.isRequired,
+  color: PropTypes.string.isRequired,
+  total: PropTypes.number.isRequired,
+  tally: PropTypes.shape({
+    good: PropTypes.number.isRequired,
+    neutral: PropTypes.number.isRequired,
+    bad: PropTypes.number.isRequired,
+  }).isRequired,
+})
+
+const awardShape = PropTypes.shape({
+  key: PropTypes.oneOf(Object.keys(AWARD_EMOJI)).isRequired,
+  playerName: PropTypes.string.isRequired,
+})
+
+Awards.propTypes = {
+  awards: PropTypes.arrayOf(awardShape).isRequired,
+  players: PropTypes.arrayOf(rankedPlayerShape).isRequired,
+}
+
+export default function GameOver({ players, awards, onReplay, onReset }) {
   const { t } = useTranslation()
 
   return (
@@ -32,6 +99,8 @@ export default function GameOver({ players, onReplay, onReset }) {
         ))}
       </ol>
 
+      <Awards awards={awards} players={players} />
+
       <div className={styles.actions}>
         <Button onClick={onReplay}>{t('gameOver.replay')}</Button>
         <Button variant="ghost" onClick={onReset}>
@@ -42,20 +111,9 @@ export default function GameOver({ players, onReplay, onReset }) {
   )
 }
 
-const rankedPlayerShape = PropTypes.shape({
-  name: PropTypes.string.isRequired,
-  avatar: PropTypes.string.isRequired,
-  color: PropTypes.string.isRequired,
-  total: PropTypes.number.isRequired,
-  tally: PropTypes.shape({
-    good: PropTypes.number.isRequired,
-    neutral: PropTypes.number.isRequired,
-    bad: PropTypes.number.isRequired,
-  }).isRequired,
-})
-
 GameOver.propTypes = {
   players: PropTypes.arrayOf(rankedPlayerShape).isRequired,
+  awards: PropTypes.arrayOf(awardShape).isRequired,
   onReplay: PropTypes.func.isRequired,
   onReset: PropTypes.func.isRequired,
 }

@@ -187,5 +187,15 @@
     "spotOn": "Spot on",
     "close": "Close",
     "wayOff": "Way off"
+  },
+  "awards": {
+    "heading": "Awards",
+    "crowdFavourite": { "title": "Crowd favourite", "description": "Most 👍 answers" },
+    "onFire": { "title": "On fire", "description": "Longest run of 👍 in a row" },
+    "explorer": { "title": "Explorer", "description": "Answered in the most categories" },
+    "braveSoul": { "title": "Brave soul", "description": "Most Heat and Shadow questions" },
+    "comeback": { "title": "Comeback", "description": "Biggest climb in the last round" },
+    "mindReader": { "title": "Mind reader", "description": "Most points guessing their partner" },
+    "mostLikely": { "title": "All eyes on you", "description": "Picked most in “Who among us…?”" }
   }
 }

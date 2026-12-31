@@ -1,0 +1,27 @@
+.container {
+  composes: container from './RatingPanel.module.css';
+}
+
+.handle {
+  composes: handle from './RatingPanel.module.css';
+}
+
+.title {
+  composes: title from './RatingPanel.module.css';
+}
+
+.voteGrid {
+  composes: voteGrid from './RatingPanel.module.css';
+}
+
+.voteButton {
+  composes: voteButton from './RatingPanel.module.css';
+}
+
+.voteEmoji {
+  composes: voteEmoji from './RatingPanel.module.css';
+}
+
+.voteLabel {
+  composes: voteLabel from './RatingPanel.module.css';
+}

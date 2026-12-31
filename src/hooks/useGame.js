@@ -17,10 +17,21 @@ import {
 } from '../assets/questions'
 import useLocalStorage from './useLocalStorage'
 import { avatars, colors } from '../data/options'
-import { STORAGE_VERSION } from '../data/ratings'
-import { rankPlayers } from '../game/scoring'
-import { toRemainingIds, fromRemainingIds } from '../game/pool'
+import { RATING, STORAGE_VERSION, ENTRY_KIND, ROUND_OPTIONS, DEFAULT_ROUNDS } from '../data/ratings'
+import { rankPlayers, currentRound, countAnswers } from '../game/scoring'
+import { feedbackMessage } from '../game/feedback'
+import { schedulePredictions, predictionDue } from '../game/predictions'
+import {
+  formatForRound,
+  shouldShowGroupCard,
+  drawGroupCard,
+  initialGroupPool,
+} from '../game/groupCards'
+import { computeAwards } from '../game/awards'
+import { toRemainingIds, fromRemainingIds, questionKey } from '../game/pool'
 import { exitApp, tap, buzz } from '../native/platform'
+
+const EMPTY_GROUP_CARDS = { played: 0, mostLikely: {} }
 
 const INITIAL_QUESTIONS = {
   spark: [...spark],
@@ -52,6 +63,12 @@ export default function useGame() {
     []
   )
   const customCategories = storedCustomCategories ?? []
+  const [storedRounds, setRounds, removeRounds] = useLocalStorage('gameRounds', DEFAULT_ROUNDS)
+  const rounds = ROUND_OPTIONS.includes(storedRounds) ? storedRounds : DEFAULT_ROUNDS
+  const [predictionSchedule, setPredictionSchedule, removePredictionSchedule] = useLocalStorage(
+    'gamePredictions',
+    null
+  )
   const [gameStarted, setGameStarted] = useState(false)
   const [phase, setPhase] = useState('selecting-mode')
   const [storedCurrentPlayer, setCurrentPlayer, removeCurrentPlayer] = useLocalStorage(
@@ -63,6 +80,20 @@ export default function useGame() {
     Number.isInteger(storedCurrentPlayer) && storedCurrentPlayer < playerCount
       ? storedCurrentPlayer
       : 0
+  const [storedGroupCards, setGroupCards, removeGroupCards] = useLocalStorage(
+    'gameGroupCards',
+    EMPTY_GROUP_CARDS
+  )
+  const groupCardsState = storedGroupCards ?? EMPTY_GROUP_CARDS
+  const [savedGroupPool, setSavedGroupPool, removeSavedGroupPool] = useLocalStorage(
+    'gameGroupPool',
+    null
+  )
+  const [groupPool, setGroupPool] = useState(() =>
+    fromRemainingIds(initialGroupPool(), savedGroupPool)
+  )
+  /* The group card on screen: { card, format } */
+  const [groupCard, setGroupCard] = useState(null)
   const [savedRemaining, setSavedRemaining, removeSavedRemaining] = useLocalStorage(
     'gameRemaining',
     null
@@ -76,9 +107,16 @@ export default function useGame() {
   )
   /* The question on screen and the pool it came from, so going back can return it */
   const drawn = useRef(null)
+  /* Category the on-screen question really came from (never 'all'), for the chip and the vote */
+  const [questionSource, setQuestionSource] = useState(null)
+  /* The Couples guess waiting to be judged after the answer vote */
+  const [pendingPrediction, setPendingPrediction] = useState(null)
   const [timerActive, setTimerActive] = useState(false)
   const [confirmModal, setConfirmModal] = useState(null)
   const [toast, setToast] = useState('')
+  /* Last points earned, shown on the score strip: { id, name, points, message } */
+  const [scoreEvent, setScoreEvent] = useState(null)
+  const scoreEventId = useRef(0)
   const [showLeaderboard, setShowLeaderboard] = useState(false)
 
   // Saved data from an older storage version: drop ratings, remap identity to current options
@@ -107,8 +145,16 @@ export default function useGame() {
       setPhase('selecting-mode')
       return
     }
-    setPhase(remainingInMode(categoryQuestions) === 0 ? 'game-over' : 'selecting-category')
+    if (shouldShowGroupCard(ratings, players.length, groupCardsState)) {
+      showGroupCard()
+      return
+    }
+    setPhase(isGameOver(ratings, categoryQuestions) ? 'game-over' : 'selecting-category')
   }, [players]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (gameStarted) setSavedGroupPool(toRemainingIds(groupPool))
+  }, [gameStarted, groupPool]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (gameStarted) setSavedRemaining(toRemainingIds(categoryQuestions))
@@ -122,6 +168,25 @@ export default function useGame() {
 
   function remainingInMode(pool) {
     return Object.keys(filteredCategories).reduce((sum, key) => sum + (pool[key]?.length || 0), 0)
+  }
+
+  /* The Couples guess for the question on screen: the partner guesses before the answer */
+  function currentPrediction() {
+    if (mode !== 'couples' || playerCount !== 2 || !questionSource) return null
+    const answerer = players[currentPlayer]
+    const guesser = players[1 - currentPlayer]
+    const due = predictionDue({
+      schedule: predictionSchedule,
+      ratings,
+      guesser: guesser.name,
+      turnIndex: countAnswers(ratings),
+      category: questionSource,
+    })
+    return due ? { guesser, answerer } : null
+  }
+
+  function isGameOver(nextRatings, pool) {
+    return currentRound(nextRatings, playerCount) > rounds || remainingInMode(pool) === 0
   }
 
   const calculateAvailableCounts = () => {
@@ -172,6 +237,7 @@ export default function useGame() {
     withTransition(() => {
       setCurrentQuestion(selected)
       drawn.current = { category: source, question: selected }
+      setQuestionSource(source)
       setCategoryQuestions((prev) => ({
         ...prev,
         [source]: prev[source].filter((q) => q !== selected),
@@ -182,12 +248,28 @@ export default function useGame() {
     })
   }
 
-  const startGame = ({ players: playerArray, mode: gameMode, customCategories: picked = [] }) => {
+  const startGame = ({
+    players: playerArray,
+    mode: gameMode,
+    customCategories: picked = [],
+    rounds: pickedRounds = DEFAULT_ROUNDS,
+  }) => {
+    if (!ROUND_OPTIONS.includes(pickedRounds)) {
+      throw new Error(
+        `startGame: rounds must be one of ${ROUND_OPTIONS.join(', ')} (got ${pickedRounds})`
+      )
+    }
     setPlayers(playerArray)
+    setRounds(pickedRounds)
+    setPredictionSchedule(
+      gameMode === 'couples' ? schedulePredictions(playerArray, pickedRounds) : null
+    )
     setRatings(Object.fromEntries(playerArray.map((p) => [p.name, []])))
     setMode(gameMode)
     setCustomCategories(gameMode === 'custom' ? picked : [])
     setGameStarted(true)
+    setGroupCards(EMPTY_GROUP_CARDS)
+    setGroupPool(initialGroupPool())
     setCategoryQuestions({ ...INITIAL_QUESTIONS })
     setCurrentPlayer(0)
     setPhase('selecting-category')
@@ -199,6 +281,9 @@ export default function useGame() {
       return
     }
     setMode(selectedMode)
+    if (selectedMode === 'couples' && !predictionSchedule && playerCount === 2) {
+      setPredictionSchedule(schedulePredictions(players, rounds))
+    }
     withTransition(() => setPhase('selecting-category'))
   }
 
@@ -218,6 +303,14 @@ export default function useGame() {
     removeCustomCategories()
     removeCurrentPlayer()
     removeSavedRemaining()
+    removeRounds()
+    removePredictionSchedule()
+    setScoreEvent(null)
+    removeGroupCards()
+    removeSavedGroupPool()
+    setGroupPool(initialGroupPool())
+    setGroupCard(null)
+    setPendingPrediction(null)
     setCategoryQuestions({ ...INITIAL_QUESTIONS })
     setPhase('selecting-mode')
     setPlayerWhoAnswered(null)
@@ -240,8 +333,14 @@ export default function useGame() {
 
   const replayGame = () => {
     if (!players) return
+    setGroupCards(EMPTY_GROUP_CARDS)
+    setGroupPool(initialGroupPool())
+    setGroupCard(null)
     setCategoryQuestions({ ...INITIAL_QUESTIONS })
     setRatings(Object.fromEntries(players.map((p) => [p.name, []])))
+    setPredictionSchedule(mode === 'couples' ? schedulePredictions(players, rounds) : null)
+    setScoreEvent(null)
+    setPendingPrediction(null)
     setCurrentPlayer(0)
     setSelectedCategory(null)
     setSelectedDecade(null)
@@ -284,6 +383,7 @@ export default function useGame() {
         es: { q: `🎵 ${song[2]}`, explanation: `Artista: ${song[1]} | Año: ${song[0]}` },
       })
       drawn.current = { category: 'decadesTape', question: song }
+      setQuestionSource('decadesTape')
       setCategoryQuestions((prev) => ({
         ...prev,
         decadesTape: prev.decadesTape.filter(
@@ -306,25 +406,117 @@ export default function useGame() {
     setPhase('showing-rating')
   }
 
-  const submitRating = (rating) => {
-    tap()
-    setRatings((prev) => ({
-      ...prev,
-      [playerWhoAnswered]: [...(prev[playerWhoAnswered] || []), rating],
-    }))
+  const announcePoints = (prevRatings, nextRatings, playerName) => {
+    const prev = rankPlayers(players, prevRatings)
+    const next = rankPlayers(players, nextRatings)
+    const message = feedbackMessage(prev, next, playerName, mode)
+    const totalOf = (ranked) => ranked.find((p) => p.name === playerName).total
+    scoreEventId.current += 1
+    setScoreEvent({
+      id: scoreEventId.current,
+      name: playerName,
+      points: totalOf(next) - totalOf(prev),
+      message: t(message.key, message.params),
+    })
+  }
 
-    const nextPlayer = (currentPlayer + 1) % players.length
-    setCurrentPlayer(nextPlayer)
+  const endTurn = (nextRatings) => {
+    if (shouldShowGroupCard(nextRatings, players.length, groupCardsState)) {
+      withTransition(showGroupCard)
+      return
+    }
+    withTransition(() => {
+      setPhase(isGameOver(nextRatings, categoryQuestions) ? 'game-over' : 'selecting-category')
+    })
+  }
+
+  function showGroupCard() {
+    const format = formatForRound(groupCardsState.played + 1)
+    const { card, pool } = drawGroupCard(groupPool, format)
+    setGroupPool(pool)
+    setGroupCard({ card, format })
+    setPhase('showing-group-card')
+  }
+
+  /**
+   * Record the group card's result and move on to the next round or game over.
+   *
+   * @param {{ winner?: string, mostLikely?: string }} result - The "Round of" winner gets +2;
+   *   the "Who among us" pick is counted for the award. An empty object records nothing.
+   */
+  const submitGroupCard = ({ winner, mostLikely } = {}) => {
+    tap()
+    let nextRatings = ratings
+    if (winner) {
+      const entry = {
+        value: RATING.good,
+        category: groupCard.format,
+        questionId: groupCard.card.id,
+        kind: ENTRY_KIND.group,
+      }
+      nextRatings = { ...ratings, [winner]: [...(ratings[winner] || []), entry] }
+      setRatings(nextRatings)
+      announcePoints(ratings, nextRatings, winner)
+    }
+    const picks = groupCardsState.mostLikely
+    setGroupCards({
+      played: groupCardsState.played + 1,
+      mostLikely: mostLikely ? { ...picks, [mostLikely]: (picks[mostLikely] ?? 0) + 1 } : picks,
+    })
+    setGroupCard(null)
+    withTransition(() => {
+      setPhase(isGameOver(nextRatings, categoryQuestions) ? 'game-over' : 'selecting-category')
+    })
+  }
+
+  const skipGroupCard = () => submitGroupCard({})
+
+  const submitRating = (value) => {
+    tap()
+    const { category, question } = drawn.current ?? {}
+    const entry = {
+      value,
+      category: category ?? selectedCategory,
+      questionId: question ? questionKey(question) : null,
+      kind: ENTRY_KIND.answer,
+    }
+    const nextRatings = {
+      ...ratings,
+      [playerWhoAnswered]: [...(ratings[playerWhoAnswered] || []), entry],
+    }
+    setRatings(nextRatings)
+    announcePoints(ratings, nextRatings, playerWhoAnswered)
+
+    drawn.current = null
+    setQuestionSource(null)
+    setCurrentPlayer((currentPlayer + 1) % players.length)
     setPlayerWhoAnswered(null)
     setSelectedDecade(null)
 
-    withTransition(() => {
-      if (remainingInMode(categoryQuestions) === 0) {
-        setPhase('game-over')
-        return
-      }
-      setPhase('selecting-category')
-    })
+    if (prediction) {
+      setPendingPrediction({
+        ...prediction,
+        category: entry.category,
+        questionId: entry.questionId,
+      })
+      withTransition(() => setPhase('showing-prediction-rating'))
+      return
+    }
+    endTurn(nextRatings)
+  }
+
+  const submitPrediction = (value) => {
+    tap()
+    const { guesser, category, questionId } = pendingPrediction
+    const entry = { value, category, questionId, kind: ENTRY_KIND.prediction }
+    const nextRatings = {
+      ...ratings,
+      [guesser.name]: [...(ratings[guesser.name] || []), entry],
+    }
+    setRatings(nextRatings)
+    announcePoints(ratings, nextRatings, guesser.name)
+    setPendingPrediction(null)
+    endTurn(nextRatings)
   }
 
   const handleSkip = () => {
@@ -342,6 +534,7 @@ export default function useGame() {
       setCategoryQuestions((prev) => ({ ...prev, [category]: [...prev[category], question] }))
     }
     drawn.current = null
+    setQuestionSource(null)
     setTimerActive(false)
     setPlayerWhoAnswered(null)
     setSelectedDecade(null)
@@ -410,6 +603,15 @@ export default function useGame() {
   }
 
   const sortedPlayers = Array.isArray(players) ? rankPlayers(players, ratings) : []
+  const prediction = currentPrediction()
+  const [first, second] = sortedPlayers
+  const leaderName =
+    mode !== 'couples' && first && second && first.total > second.total ? first.name : null
+  const awards =
+    phase === 'game-over' && Array.isArray(players)
+      ? computeAwards(players, ratings, mode, groupCardsState)
+      : []
+  const round = Math.min(currentRound(ratings, playerCount), rounds)
 
   return {
     gameStarted,
@@ -428,6 +630,16 @@ export default function useGame() {
     ratings,
     mode,
     customCategories,
+    rounds,
+    round,
+    prediction,
+    pendingPrediction,
+    questionSource,
+    groupCard,
+    awards,
+    scoreEvent,
+    leaderName,
+    isFinalRound: round === rounds,
     filteredCategories,
     sortedPlayers,
     startGame,
@@ -441,6 +653,9 @@ export default function useGame() {
     proceedToRating,
     handleTimerComplete,
     submitRating,
+    submitPrediction,
+    submitGroupCard,
+    skipGroupCard,
     handleSkip,
     goBack,
     offerExit,

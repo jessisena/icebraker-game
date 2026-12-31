@@ -4,6 +4,32 @@ A running log of decisions and their rationale, newest-first.
 
 ---
 
+## 2026-12-31 — Scoring v2: rounds, live feedback, group cards, Couples guesses, awards
+
+**Decision:**
+- Games last a fixed number of **rounds** (3, 5 or 8, picked on the roster step; default 5). Every player answers once per round. Running out of questions still ends a game early.
+- After each vote a **toast** shows the points earned and any lead change. Couples mode never calls out the lead. A **score strip** in the header shows every player's total, and a pill shows the round.
+- After each round the whole table plays one **group card**, inspired by the card game Amigas Mix. The formats rotate: *Who among us…* (one tap on who got the most fingers, worth no points), *Would you rather…* (nothing recorded) and *Round of…* (+2 for the last player standing). Every card can be skipped.
+- In Couples mode, each player **guesses their partner's answer** `floor(rounds / 2)` times, on a random turn in each two-round window from round 2. The partner judges the guess 2/1/0 after the normal vote. Music trivia and Absurdista are excluded, and a due guess carries over to the next turn that qualifies.
+- **Awards** on the game-over screen are worth no points. There are up to 4, spread across players where possible: crowd favourite, mind reader, most likely to, brave soul, on fire, explorer and comeback.
+- Each rating entry is now `{ value, category, questionId, kind: 'answer' | 'prediction' | 'group' }`, with the real source category (never `'all'`). Totals count every entry; the 👍/😐/👎 tally and the turn count use answers only. `STORAGE_VERSION` is 3.
+
+**Why:**
+- Before this change a game only ended when every question was used, so groups rarely saw a final result. Fixed rounds give equal turns and a predictable length.
+- Points that nobody sees don't motivate anyone. Feedback after each vote and an always-visible strip cost no extra rules.
+- Group cards give the players who aren't answering something to do, and they set a rhythm for each round. Only one format gives points, and that format has an objective winner.
+- Guessing a partner's answer is the core of "how well do you know me" games, and it fits Couples better than more head-to-head scoring.
+- Awards recognise more than one player without changing the ranking.
+- Saving the category and question with each vote is what makes the awards possible, and it leaves room for a later memory mechanic without another storage change.
+
+**Alternatives rejected:**
+- Final round ×2, a one-per-game Joker, and memory cards (recalling another player's earlier answer): postponed until v2 has been played.
+- Skip penalties: personal questions must stay free to skip.
+- Category-weighted points and a fourth "Legendary" vote: players would pick for points, and ratings would drift up.
+- Last-place catch-up bonus and betting every turn: they feel patronising or slow every turn down.
+
+---
+
 ## 2026-11-25 — Android app via Capacitor, sideloaded APK
 
 **Decision:** Wrap the existing web build in a Capacitor 8 Android project in `android/`. APKs are built and signed locally and shared by hand; there is no Play Store listing and no automated release. Native extras: hardware back button, haptics, keep-screen-on and an adaptive icon and splash. `minSdk` is 26, and the app has no `INTERNET` permission.

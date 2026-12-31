@@ -35,6 +35,15 @@
       "turquoise": "Turquoise",
       "amethyst": "Amethyst",
       "rose": "Rose"
+    },
+    "rounds": {
+      "label": "Game length",
+      "hint": {
+        "3": "Quick",
+        "5": "Classic",
+        "8": "Long night"
+      },
+      "helper": "{{n}} rounds: everyone answers {{n}} times"
     }
   },
   "game": {
@@ -45,7 +54,9 @@
     "nowPlaying": "Playing now",
     "themeLight": "Switch to light theme",
     "themeDark": "Switch to dark theme",
-    "langSwitch": "Español"
+    "langSwitch": "Español",
+    "round": "Round {{round}} of {{rounds}}",
+    "finalRound": "Final round"
   },
   "mode": {
     "heading": "How will you play?",
@@ -86,7 +97,8 @@
     "skip": "⏭ Skip",
     "defaultInstruction": "{{name}}, answer the question",
     "musicInstruction": "{{name}}, your opponent will play the song. Can you guess the artist and title?",
-    "timerLabel": "Seconds"
+    "timerLabel": "Seconds",
+    "surprise": "🎲 → {{icon}} {{category}}"
   },
   "decade": {
     "heading": "{{name}}, choose a decade",
@@ -109,7 +121,7 @@
   },
   "gameOver": {
     "title": "Game over!",
-    "subtitle": "All questions answered",
+    "subtitle": "Here's how it ended",
     "replay": "Play again",
     "changePlayers": "Change players"
   },
@@ -157,5 +169,76 @@
     "deckHeading": "{{name}}, pick your card",
     "colorHeading": "And a color",
     "takenBy": "{{label}}, taken by {{owner}}"
+  },
+  "feedback": {
+    "points_one": "+{{count}} point for {{name}}",
+    "points_other": "+{{count}} points for {{name}}",
+    "zero": "No points this time, {{name}}. Next one!",
+    "takesLead": "+{{points}} · {{name}} takes the lead!"
+  },
+  "scoreStrip": {
+    "label": "Scores",
+    "chip_one": "{{name}}, {{count}} point",
+    "chip_other": "{{name}}, {{count}} points",
+    "leading": "in the lead"
+  },
+  "prediction": {
+    "banner": "🔮 {{guesser}}, guess first! Say what you think {{answerer}} will answer.",
+    "judgeTitle": "{{answerer}}, how close was {{guesser}}'s guess?",
+    "spotOn": "Spot on",
+    "close": "Close",
+    "wayOff": "Way off"
+  },
+  "awards": {
+    "heading": "Awards",
+    "crowdFavourite": {
+      "title": "Crowd favourite",
+      "description": "Most 👍 answers"
+    },
+    "onFire": {
+      "title": "On fire",
+      "description": "Longest run of 👍 in a row"
+    },
+    "explorer": {
+      "title": "Explorer",
+      "description": "Answered in the most categories"
+    },
+    "braveSoul": {
+      "title": "Brave soul",
+      "description": "Most Heat and Shadow questions"
+    },
+    "comeback": {
+      "title": "Comeback",
+      "description": "Biggest climb in the last round"
+    },
+    "mindReader": {
+      "title": "Mind reader",
+      "description": "Most points guessing their partner"
+    },
+    "mostLikely": {
+      "title": "All eyes on you",
+      "description": "Picked most in “Who among us…?”"
+    }
+  },
+  "groupCard": {
+    "eyebrow": "Group card · everyone plays",
+    "formats": {
+      "whoAmongUs": "Who among us…",
+      "wouldYouRather": "Would you rather…",
+      "roundOf": "Round of…"
+    },
+    "instructions": {
+      "whoAmongUs": "On 3, 2, 1, everyone points at the person who fits best.",
+      "whoAmongUsCouples": "On 3, 2, 1, both of you point. Agree and you have an answer; disagree and it's a tie.",
+      "wouldYouRather": "On 3, 2, 1, everyone answers at the same moment. Then defend your choice!",
+      "roundOf": "Take turns naming one, starting with {{name}}. Get stuck or repeat one and you're out."
+    },
+    "pick": {
+      "whoAmongUs": "Who got the most fingers?",
+      "roundOf": "Who's the last one standing? (+2 points)"
+    },
+    "tie": "Tie",
+    "next": "Next",
+    "skip": "Skip card"
   }
 }

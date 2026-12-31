@@ -13,8 +13,10 @@ import DecadeSelector from './components/DecadeSelector'
 import QuestionCard from './components/QuestionCard'
 import RatingPanel from './components/RatingPanel'
 import Leaderboard from './components/Leaderboard'
+import ScoreStrip from './components/ScoreStrip'
+import PredictionPanel from './components/PredictionPanel'
+import GroupCard from './components/GroupCard'
 import GameOver from './components/GameOver'
-import AvatarGlyph from './components/AvatarGlyph'
 import PrefsToggles from './components/PrefsToggles'
 import Button from './components/primitives/Button'
 import Modal from './components/primitives/Modal'
@@ -72,11 +74,13 @@ function App() {
   return (
     <div className={styles.screen}>
       <header className={styles.header}>
-        <div className={styles.avatarRow}>
-          {game.players.map((p) => (
-            <AvatarGlyph key={p.name} name={p.avatar} color={p.color} size="lg" />
-          ))}
-        </div>
+        <ScoreStrip
+          players={game.players}
+          ranked={game.sortedPlayers}
+          currentPlayerName={currentPlayerData.name}
+          scoreEvent={game.scoreEvent}
+          leaderName={game.leaderName}
+        />
         <h1 className={styles.playerNames}>
           {game.players.map((p, i) => (
             <span key={p.name}>
@@ -85,6 +89,13 @@ function App() {
             </span>
           ))}
         </h1>
+        {game.phase !== 'game-over' && (
+          <p className={styles.roundPill}>
+            {game.isFinalRound
+              ? t('game.finalRound')
+              : t('game.round', { round: game.round, rounds: game.rounds })}
+          </p>
+        )}
         <div className={styles.headerActions}>
           <Button onClick={() => game.setShowLeaderboard(true)}>{t('game.leaderboard')}</Button>
           <Button variant="ghost" onClick={game.showModeSelector}>
@@ -159,6 +170,8 @@ function App() {
               selectedCategory={game.selectedCategory}
               timerActive={game.timerActive}
               onTimerComplete={game.handleTimerComplete}
+              prediction={game.prediction}
+              surpriseSource={game.selectedCategory === 'all' ? game.questionSource : null}
             />
           </>
         )}
@@ -175,9 +188,33 @@ function App() {
           </>
         )}
 
+        {game.phase === 'showing-prediction-rating' && game.pendingPrediction && (
+          <>
+            <div className={styles.sheetBackdrop} />
+            <PredictionPanel
+              guesser={game.pendingPrediction.guesser}
+              answerer={game.pendingPrediction.answerer}
+              onSubmit={game.submitPrediction}
+            />
+          </>
+        )}
+
+        {game.phase === 'showing-group-card' && game.groupCard && (
+          <GroupCard
+            card={game.groupCard.card}
+            format={game.groupCard.format}
+            players={game.players}
+            mode={game.mode}
+            starterName={currentPlayerData.name}
+            onSubmit={game.submitGroupCard}
+            onSkip={game.skipGroupCard}
+          />
+        )}
+
         {game.phase === 'game-over' && (
           <GameOver
             players={game.sortedPlayers}
+            awards={game.awards}
             onReplay={game.replayGame}
             onReset={game.resetGame}
           />

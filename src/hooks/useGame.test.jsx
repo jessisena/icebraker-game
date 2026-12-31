@@ -1,14 +1,22 @@
 import { renderHook, act } from '@testing-library/react'
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest'
 import { I18nextProvider } from 'react-i18next'
 import i18n from '../i18n'
 import useGame from './useGame'
 import { avatars, colors } from '../data/options'
-import { RATING, STORAGE_VERSION } from '../data/ratings'
+import { RATING, STORAGE_VERSION, ENTRY_KIND } from '../data/ratings'
+import * as questionBank from '../assets/questions'
 
 const wrapper = ({ children }) => <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
 
 const makePlayer = (name, avatar = 'eye', color = '#e0525e') => ({ name, avatar, color })
+
+const answer = (value, category = 'spark') => ({
+  value,
+  category,
+  questionId: `${category}-1`,
+  kind: ENTRY_KIND.answer,
+})
 
 const FOUR_PLAYERS = [
   makePlayer('Alice', 'eye', '#e0525e'),
@@ -113,12 +121,13 @@ describe('useGame — session restore', () => {
   it('keeps saved ratings when the storage version matches', () => {
     const players = [makePlayer('Alice'), makePlayer('Bob', 'key', '#3fc1d4')]
     localStorage.setItem('gamePlayers', JSON.stringify(players))
-    localStorage.setItem('playerRatings', JSON.stringify({ Alice: [2, 1], Bob: [0] }))
+    const saved = { Alice: [answer(2), answer(1)], Bob: [answer(0)] }
+    localStorage.setItem('playerRatings', JSON.stringify(saved))
     localStorage.setItem('gameMode', JSON.stringify('couples'))
 
     const { result } = renderHook(() => useGame(), { wrapper })
 
-    expect(result.current.ratings).toEqual({ Alice: [2, 1], Bob: [0] })
+    expect(result.current.ratings).toEqual(saved)
     expect(result.current.players).toEqual(players)
   })
 
@@ -169,7 +178,11 @@ describe('useGame — resuming an in-progress game', () => {
     expect(result.current.phase).toBe('selecting-category')
     expect(result.current.currentPlayer).toBe(2)
     expect(result.current.categoryQuestions.spark).toEqual(remaining)
-    expect(result.current.ratings).toMatchObject({ Alice: [2], Bob: [2], Carol: [] })
+    expect(result.current.ratings).toMatchObject({
+      Alice: [{ value: 2, kind: ENTRY_KIND.answer }],
+      Bob: [{ value: 2, kind: ENTRY_KIND.answer }],
+      Carol: [],
+    })
   })
 
   it('keeps the turn when the app is closed mid-question', () => {
@@ -496,9 +509,9 @@ describe('useGame — sortedPlayers', () => {
   it('ranks 3 players by total points descending', () => {
     const threePlayers = [makePlayer('Alice'), makePlayer('Bob'), makePlayer('Carol')]
     const ratings = {
-      Alice: [2, 1, 2],
-      Bob: [1, 0, 1],
-      Carol: [2, 2, 2],
+      Alice: [answer(2), answer(1), answer(2)],
+      Bob: [answer(1), answer(0), answer(1)],
+      Carol: [answer(2), answer(2), answer(2)],
     }
     localStorage.setItem('gamePlayers', JSON.stringify(threePlayers))
     localStorage.setItem('playerRatings', JSON.stringify(ratings))
@@ -618,26 +631,28 @@ describe('useGame — custom mode', () => {
     expect(Object.keys(result.current.filteredCategories).sort()).toEqual(['dilemma', 'heat'])
   })
 
-  it('ends the game once the custom pools are exhausted', () => {
+  it('ends the game early once the custom pools are exhausted', () => {
+    const players = FOUR_PLAYERS.slice(0, 2)
+    localStorage.setItem('storageVersion', String(STORAGE_VERSION))
+    localStorage.setItem('gamePlayers', JSON.stringify(players))
+    localStorage.setItem('gameMode', JSON.stringify('custom'))
+    localStorage.setItem('gameCustomCategories', JSON.stringify(['dilemma']))
+    localStorage.setItem(
+      'gameRemaining',
+      JSON.stringify({ dilemma: [questionBank.dilemma[0].id, questionBank.dilemma[1].id] })
+    )
     const { result } = renderHook(() => useGame(), { wrapper })
 
-    act(() => {
-      result.current.startGame({
-        players: FOUR_PLAYERS,
-        mode: 'custom',
-        customCategories: ['dilemma'],
-      })
-    })
-
-    const poolSize = result.current.categoryQuestions.dilemma.length
-    for (let i = 0; i < poolSize; i++) {
+    for (let i = 0; i < 2; i++) {
       expect(result.current.phase).toBe('selecting-category')
       act(() => result.current.handleCategorySelect('dilemma'))
       act(() => result.current.proceedToRating())
-      act(() => result.current.submitRating(1))
+      act(() => result.current.submitRating(RATING.neutral))
     }
 
     expect(result.current.categoryQuestions.dilemma).toHaveLength(0)
+    expect(result.current.phase).toBe('showing-group-card')
+    act(() => result.current.skipGroupCard())
     expect(result.current.phase).toBe('game-over')
   })
 
@@ -672,5 +687,558 @@ describe('useGame — blocked storage', () => {
 
     vi.unstubAllGlobals()
     warnSpy.mockRestore()
+  })
+})
+
+describe('useGame — rounds', () => {
+  beforeEach(() => {
+    clearGameStorage()
+    i18n.changeLanguage('en')
+    localStorage.setItem('storageVersion', String(STORAGE_VERSION))
+  })
+
+  const playTurn = (result, category = 'spark', value = RATING.good) => {
+    act(() => result.current.handleCategorySelect(category))
+    act(() => result.current.proceedToRating())
+    act(() => result.current.submitRating(value))
+    if (result.current.phase === 'showing-group-card') {
+      act(() => result.current.skipGroupCard())
+    }
+  }
+
+  it('defaults to 5 rounds and starts in round 1', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players: FOUR_PLAYERS, mode: 'friends' }))
+
+    expect(result.current.rounds).toBe(5)
+    expect(result.current.round).toBe(1)
+    expect(result.current.isFinalRound).toBe(false)
+  })
+
+  it('rejects a round count that is not an option', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+
+    expect(() =>
+      act(() => result.current.startGame({ players: FOUR_PLAYERS, mode: 'friends', rounds: 4 }))
+    ).toThrow(/rounds must be one of 3, 5, 8 \(got 4\)/)
+  })
+
+  it('advances the round once every player has answered', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players: FOUR_PLAYERS, mode: 'friends', rounds: 3 }))
+
+    for (let i = 0; i < 3; i++) playTurn(result)
+    expect(result.current.round).toBe(1)
+    playTurn(result)
+    expect(result.current.round).toBe(2)
+    expect(result.current.currentPlayer).toBe(0)
+  })
+
+  it('ends the game after the chosen number of rounds', () => {
+    const players = FOUR_PLAYERS.slice(0, 2)
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players, mode: 'friends', rounds: 3 }))
+
+    for (let turn = 0; turn < 5; turn++) {
+      playTurn(result)
+      expect(result.current.phase).toBe('selecting-category')
+    }
+    expect(result.current.isFinalRound).toBe(true)
+
+    playTurn(result)
+
+    expect(result.current.phase).toBe('game-over')
+    expect(result.current.round).toBe(3)
+    expect(result.current.sortedPlayers.map((p) => p.turns)).toEqual([3, 3])
+  })
+
+  it('resumes at game over when the saved rounds are complete', () => {
+    const players = FOUR_PLAYERS.slice(0, 2)
+    localStorage.setItem('gamePlayers', JSON.stringify(players))
+    localStorage.setItem('gameMode', JSON.stringify('couples'))
+    localStorage.setItem('gameRounds', JSON.stringify(3))
+    localStorage.setItem('gameGroupCards', JSON.stringify({ played: 3, mostLikely: {} }))
+    localStorage.setItem(
+      'playerRatings',
+      JSON.stringify({
+        Alice: [answer(2), answer(2), answer(2)],
+        Bob: [answer(1), answer(1), answer(1)],
+      })
+    )
+
+    const { result } = renderHook(() => useGame(), { wrapper })
+
+    expect(result.current.rounds).toBe(3)
+    expect(result.current.phase).toBe('game-over')
+  })
+
+  it('falls back to the default when the saved rounds are not an option', () => {
+    localStorage.setItem('gamePlayers', JSON.stringify(FOUR_PLAYERS))
+    localStorage.setItem('gameMode', JSON.stringify('friends'))
+    localStorage.setItem('gameRounds', JSON.stringify(42))
+
+    const { result } = renderHook(() => useGame(), { wrapper })
+
+    expect(result.current.rounds).toBe(5)
+  })
+
+  it('replayGame keeps the rounds and starts again from round 1', () => {
+    const players = FOUR_PLAYERS.slice(0, 2)
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players, mode: 'couples', rounds: 8 }))
+    playTurn(result)
+    playTurn(result)
+
+    act(() => result.current.replayGame())
+
+    expect(result.current.rounds).toBe(8)
+    expect(result.current.round).toBe(1)
+  })
+
+  it('resetGame forgets the rounds', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players: FOUR_PLAYERS, mode: 'friends', rounds: 3 }))
+
+    act(() => result.current.resetGame())
+    act(() => result.current.confirmModal.onConfirm())
+
+    expect(localStorage.getItem('gameRounds')).toBeNull()
+  })
+})
+
+describe('useGame — rating entries', () => {
+  beforeEach(() => {
+    clearGameStorage()
+    i18n.changeLanguage('en')
+    localStorage.setItem('storageVersion', String(STORAGE_VERSION))
+  })
+
+  it('stores the vote with its category and question id', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players: FOUR_PLAYERS, mode: 'friends' }))
+
+    act(() => result.current.handleCategorySelect('roots'))
+    const questionId = result.current.currentQuestion.id
+    act(() => result.current.submitRating(RATING.neutral))
+
+    expect(result.current.ratings.Alice).toEqual([
+      { value: RATING.neutral, category: 'roots', questionId, kind: ENTRY_KIND.answer },
+    ])
+  })
+
+  it('stores the category a surprise question came from, not "all"', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players: FOUR_PLAYERS, mode: 'friends' }))
+
+    act(() => result.current.handleCategorySelect('all'))
+    const questionId = result.current.currentQuestion.id
+    act(() => result.current.submitRating(RATING.good))
+
+    const [entry] = result.current.ratings.Alice
+    expect(entry.category).not.toBe('all')
+    expect(questionBank[entry.category].map((q) => q.id)).toContain(questionId)
+  })
+
+  it('stores a song with the music category and its song key', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players: FOUR_PLAYERS, mode: 'friends' }))
+
+    act(() => result.current.handleCategorySelect('decadesTape'))
+    act(() => result.current.handleDecadeSelect(1980))
+    act(() => result.current.submitRating(RATING.bad))
+
+    const [entry] = result.current.ratings.Alice
+    expect(entry.category).toBe('decadesTape')
+    expect(entry.questionId).toMatch(/^198\d\|.+\|.+$/)
+  })
+})
+
+describe('useGame — Couples prediction', () => {
+  const COUPLE = FOUR_PLAYERS.slice(0, 2)
+
+  beforeEach(() => {
+    clearGameStorage()
+    i18n.changeLanguage('en')
+    localStorage.setItem('storageVersion', String(STORAGE_VERSION))
+    // With random 0, a 3-round game puts both guesses in round 2: Bob guesses on turn 2
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+  })
+
+  afterEach(() => vi.restoreAllMocks())
+
+  const playTurn = (result, category = 'spark', value = RATING.good) => {
+    act(() => result.current.handleCategorySelect(category))
+    act(() => result.current.proceedToRating())
+    act(() => result.current.submitRating(value))
+    if (result.current.phase === 'showing-group-card') {
+      act(() => result.current.skipGroupCard())
+    }
+  }
+
+  const startCouple = (rounds = 3) => {
+    const hook = renderHook(() => useGame(), { wrapper })
+    act(() => hook.result.current.startGame({ players: COUPLE, mode: 'couples', rounds }))
+    return hook.result
+  }
+
+  it('schedules guesses for Couples and none for other modes', () => {
+    const result = startCouple()
+    expect(JSON.parse(localStorage.getItem('gamePredictions'))).toEqual({ Alice: [3], Bob: [2] })
+
+    act(() => result.current.startGame({ players: COUPLE, mode: 'friends', rounds: 3 }))
+    expect(JSON.parse(localStorage.getItem('gamePredictions'))).toBeNull()
+  })
+
+  it('asks the partner to guess first on a scheduled turn', () => {
+    const result = startCouple()
+    playTurn(result)
+    playTurn(result)
+
+    act(() => result.current.handleCategorySelect('spark'))
+
+    expect(result.current.prediction).toMatchObject({
+      guesser: { name: 'Bob' },
+      answerer: { name: 'Alice' },
+    })
+  })
+
+  it('goes from the answer vote to judging the guess, then to the next turn', () => {
+    const result = startCouple()
+    playTurn(result)
+    playTurn(result)
+
+    playTurn(result, 'spark', RATING.neutral)
+    expect(result.current.phase).toBe('showing-prediction-rating')
+    expect(result.current.pendingPrediction.guesser.name).toBe('Bob')
+
+    act(() => result.current.submitPrediction(RATING.good))
+
+    expect(result.current.phase).toBe('selecting-category')
+    expect(result.current.currentPlayer).toBe(1)
+    const bobsLast = result.current.ratings.Bob.at(-1)
+    expect(bobsLast).toMatchObject({ value: RATING.good, kind: ENTRY_KIND.prediction })
+    expect(result.current.ratings.Alice.at(-1)).toMatchObject({
+      value: RATING.neutral,
+      kind: ENTRY_KIND.answer,
+    })
+  })
+
+  it('keeps the guess due when the question is left', () => {
+    const result = startCouple()
+    playTurn(result)
+    playTurn(result)
+
+    act(() => result.current.handleCategorySelect('spark'))
+    act(() => result.current.goBack())
+    expect(result.current.prediction).toBeNull()
+
+    act(() => result.current.handleCategorySelect('roots'))
+    expect(result.current.prediction?.guesser.name).toBe('Bob')
+  })
+
+  it('carries the guess past an excluded category', () => {
+    const result = startCouple()
+    playTurn(result)
+    playTurn(result)
+
+    act(() => result.current.handleCategorySelect('absurdista'))
+
+    expect(result.current.prediction).toBeNull()
+  })
+
+  it('does not ask for guesses outside Couples mode', () => {
+    const hook = renderHook(() => useGame(), { wrapper })
+    act(() => hook.result.current.startGame({ players: COUPLE, mode: 'friends', rounds: 3 }))
+    playTurn(hook.result)
+    playTurn(hook.result)
+
+    act(() => hook.result.current.handleCategorySelect('spark'))
+
+    expect(hook.result.current.prediction).toBeNull()
+  })
+
+  it('ends the game after the last guess of the final round is judged', () => {
+    const result = startCouple()
+    for (let turn = 0; turn < 6; turn++) {
+      playTurn(result)
+      if (result.current.phase === 'showing-prediction-rating') {
+        act(() => result.current.submitPrediction(RATING.bad))
+      }
+      if (result.current.phase === 'showing-group-card') {
+        act(() => result.current.skipGroupCard())
+      }
+    }
+
+    expect(result.current.phase).toBe('game-over')
+    expect(result.current.sortedPlayers.map((p) => p.turns)).toEqual([3, 3])
+  })
+})
+
+describe('useGame — score feedback', () => {
+  it('gives each score event a new id and never crowns in Couples', () => {
+    localStorage.clear()
+    localStorage.setItem('storageVersion', String(STORAGE_VERSION))
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players: FOUR_PLAYERS.slice(0, 2), mode: 'couples' }))
+
+    act(() => result.current.handleCategorySelect('spark'))
+    act(() => result.current.submitRating(RATING.good))
+    const firstId = result.current.scoreEvent.id
+    act(() => result.current.handleCategorySelect('spark'))
+    act(() => result.current.submitRating(RATING.good))
+
+    expect(result.current.scoreEvent.id).toBeGreaterThan(firstId)
+    expect(result.current.scoreEvent.message).toBe('+2 points for Bob')
+    expect(result.current.leaderName).toBeNull()
+  })
+
+  beforeEach(() => {
+    clearGameStorage()
+    i18n.changeLanguage('en')
+    localStorage.setItem('storageVersion', String(STORAGE_VERSION))
+  })
+
+  it('announces the points and a new leader after a vote', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players: FOUR_PLAYERS, mode: 'friends' }))
+
+    act(() => result.current.handleCategorySelect('spark'))
+    act(() => result.current.submitRating(RATING.good))
+
+    expect(result.current.scoreEvent).toMatchObject({
+      name: 'Alice',
+      points: 2,
+      message: '+2 · Alice takes the lead!',
+    })
+    expect(result.current.toast).toBe('')
+    expect(result.current.leaderName).toBe('Alice')
+  })
+
+  it('announces zero points without a lead callout', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players: FOUR_PLAYERS, mode: 'friends' }))
+
+    act(() => result.current.handleCategorySelect('spark'))
+    act(() => result.current.submitRating(RATING.bad))
+
+    expect(result.current.scoreEvent).toMatchObject({
+      name: 'Alice',
+      points: 0,
+      message: 'No points this time, Alice. Next one!',
+    })
+    expect(result.current.leaderName).toBeNull()
+  })
+})
+
+describe('useGame — surprise source', () => {
+  beforeEach(() => {
+    clearGameStorage()
+    i18n.changeLanguage('en')
+    localStorage.setItem('storageVersion', String(STORAGE_VERSION))
+  })
+
+  it('exposes where a surprise question came from until the vote', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players: FOUR_PLAYERS, mode: 'friends' }))
+
+    act(() => result.current.handleCategorySelect('all'))
+    const source = result.current.questionSource
+    expect(Object.keys(result.current.filteredCategories)).toContain(source)
+
+    act(() => result.current.submitRating(RATING.good))
+    expect(result.current.questionSource).toBeNull()
+  })
+})
+
+describe('useGame — group cards', () => {
+  beforeEach(() => {
+    clearGameStorage()
+    i18n.changeLanguage('en')
+    localStorage.setItem('storageVersion', String(STORAGE_VERSION))
+  })
+
+  const answerTurn = (result) => {
+    act(() => result.current.handleCategorySelect('spark'))
+    act(() => result.current.submitRating(RATING.neutral))
+  }
+
+  const playRound = (result) => {
+    for (let i = 0; i < result.current.players.length; i++) answerTurn(result)
+  }
+
+  const start = (players = FOUR_PLAYERS.slice(0, 3), rounds = 5) => {
+    const hook = renderHook(() => useGame(), { wrapper })
+    act(() => hook.result.current.startGame({ players, mode: 'friends', rounds }))
+    return hook.result
+  }
+
+  it('shows a group card after exactly one answer per player', () => {
+    const result = start()
+    answerTurn(result)
+    answerTurn(result)
+    expect(result.current.phase).toBe('selecting-category')
+
+    answerTurn(result)
+
+    expect(result.current.phase).toBe('showing-group-card')
+    expect(result.current.groupCard.format).toBe('whoAmongUs')
+  })
+
+  it('rotates the format each round', () => {
+    const result = start()
+    const formats = []
+    for (let r = 0; r < 4; r++) {
+      playRound(result)
+      formats.push(result.current.groupCard.format)
+      act(() => result.current.skipGroupCard())
+    }
+
+    expect(formats).toEqual(['whoAmongUs', 'wouldYouRather', 'roundOf', 'whoAmongUs'])
+  })
+
+  it('gives +2 to the "Round of" winner as a group entry', () => {
+    const result = start()
+    for (let r = 0; r < 2; r++) {
+      playRound(result)
+      act(() => result.current.skipGroupCard())
+    }
+    playRound(result)
+    const { card } = result.current.groupCard
+
+    act(() => result.current.submitGroupCard({ winner: 'Bob' }))
+
+    expect(result.current.ratings.Bob.at(-1)).toEqual({
+      value: 2,
+      category: 'roundOf',
+      questionId: card.id,
+      kind: ENTRY_KIND.group,
+    })
+    const bob = result.current.sortedPlayers.find((p) => p.name === 'Bob')
+    expect(bob).toMatchObject({ total: 5, turns: 3 })
+    expect(result.current.scoreEvent).toMatchObject({ name: 'Bob', points: 2 })
+    expect(result.current.phase).toBe('selecting-category')
+  })
+
+  it('counts "Who among us" picks and gives no points for them', () => {
+    const result = start()
+    playRound(result)
+
+    act(() => result.current.submitGroupCard({ mostLikely: 'Carol' }))
+
+    expect(JSON.parse(localStorage.getItem('gameGroupCards'))).toEqual({
+      played: 1,
+      mostLikely: { Carol: 1 },
+    })
+    expect(result.current.sortedPlayers.map((p) => p.total)).toEqual([1, 1, 1])
+  })
+
+  it('counts a skipped card as played without points', () => {
+    const result = start()
+    playRound(result)
+
+    act(() => result.current.skipGroupCard())
+
+    expect(JSON.parse(localStorage.getItem('gameGroupCards')).played).toBe(1)
+    expect(result.current.round).toBe(2)
+    expect(result.current.phase).toBe('selecting-category')
+  })
+
+  it('does not repeat a card within a game', () => {
+    const result = start(FOUR_PLAYERS.slice(0, 2), 8)
+    const seen = new Set()
+    for (let r = 0; r < 8; r++) {
+      playRound(result)
+      seen.add(result.current.groupCard.card.id)
+      act(() => result.current.skipGroupCard())
+    }
+
+    expect(seen.size).toBe(8)
+  })
+
+  it('shows the card again after a reload mid-card', () => {
+    const first = renderHook(() => useGame(), { wrapper })
+    act(() =>
+      first.result.current.startGame({ players: FOUR_PLAYERS.slice(0, 2), mode: 'friends' })
+    )
+    playRound(first.result)
+    expect(first.result.current.phase).toBe('showing-group-card')
+    first.unmount()
+
+    const { result } = renderHook(() => useGame(), { wrapper })
+
+    expect(result.current.phase).toBe('showing-group-card')
+    expect(result.current.groupCard.format).toBe('whoAmongUs')
+  })
+
+  it("plays the final round's card before game over", () => {
+    const result = start(FOUR_PLAYERS.slice(0, 2), 3)
+    for (let r = 0; r < 2; r++) {
+      playRound(result)
+      act(() => result.current.skipGroupCard())
+    }
+    playRound(result)
+    expect(result.current.phase).toBe('showing-group-card')
+
+    act(() => result.current.submitGroupCard({ winner: 'Alice' }))
+
+    expect(result.current.phase).toBe('game-over')
+  })
+
+  it('does not step back from a group card', () => {
+    const result = start()
+    playRound(result)
+
+    let handled
+    act(() => {
+      handled = result.current.goBack()
+    })
+
+    expect(handled).toBe(false)
+    expect(result.current.phase).toBe('showing-group-card')
+  })
+
+  it('replayGame starts the group cards over', () => {
+    const result = start()
+    playRound(result)
+    act(() => result.current.submitGroupCard({ mostLikely: 'Alice' }))
+
+    act(() => result.current.replayGame())
+
+    expect(JSON.parse(localStorage.getItem('gameGroupCards'))).toEqual({
+      played: 0,
+      mostLikely: {},
+    })
+  })
+})
+
+describe('useGame — awards', () => {
+  beforeEach(() => {
+    clearGameStorage()
+    i18n.changeLanguage('en')
+    localStorage.setItem('storageVersion', String(STORAGE_VERSION))
+  })
+
+  it('computes awards only at game over', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() =>
+      result.current.startGame({ players: FOUR_PLAYERS.slice(0, 2), mode: 'friends', rounds: 3 })
+    )
+    expect(result.current.awards).toEqual([])
+
+    for (let r = 0; r < 3; r++) {
+      act(() => result.current.handleCategorySelect('heat'))
+      act(() => result.current.submitRating(RATING.good))
+      act(() => result.current.handleCategorySelect('spark'))
+      act(() => result.current.submitRating(RATING.bad))
+      act(() => result.current.submitGroupCard({ mostLikely: 'Bob' }))
+    }
+
+    expect(result.current.phase).toBe('game-over')
+    expect(result.current.awards).toEqual(
+      expect.arrayContaining([
+        { key: 'crowdFavourite', playerName: 'Alice' },
+        { key: 'mostLikely', playerName: 'Bob' },
+      ])
+    )
   })
 })

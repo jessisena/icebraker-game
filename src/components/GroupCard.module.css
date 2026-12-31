@@ -1,0 +1,131 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--radius-xl);
+  padding: var(--space-8) var(--space-6) var(--space-6);
+  max-width: var(--content-narrow);
+  width: 100%;
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+}
+
+.eyebrow {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  color: var(--brand);
+}
+
+.prompt {
+  font-family: var(--font-display);
+  font-size: var(--text-4xl);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.instruction {
+  font-size: var(--text-lg);
+  line-height: 1.5;
+  color: var(--text-muted);
+  padding: var(--space-4);
+  background-color: var(--surface-raised);
+  border-radius: var(--radius-md);
+  width: 100%;
+}
+
+.pickLabel {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--text);
+  margin-top: var(--space-2);
+}
+
+.players {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.playerButton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 6.5rem;
+  padding: var(--space-4) var(--space-2);
+  border-radius: var(--radius-lg);
+  border: 1.5px solid var(--border);
+  background-color: var(--surface-raised);
+  cursor: pointer;
+  font-family: var(--font-ui);
+  transition:
+    background-color var(--duration-base) var(--ease-standard),
+    border-color var(--duration-base) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+
+.playerButton:hover {
+  border-color: var(--brand);
+  background-color: var(--brand-soft);
+  transform: translateY(-2px);
+}
+
+.playerButton:active {
+  transform: translateY(0);
+}
+
+.playerButton:focus-visible,
+.skip:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.playerName {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.wide {
+  width: 100%;
+}
+
+.skip {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: var(--text-base);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.skip:hover {
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .card {
+    padding: var(--space-6) var(--space-4) var(--space-4);
+  }
+}

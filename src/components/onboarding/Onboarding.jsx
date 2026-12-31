@@ -2,6 +2,7 @@ import { useState } from 'react'
 import PropTypes from 'prop-types'
 import { useTranslation } from 'react-i18next'
 import { avatars, colors } from '../../data/options'
+import { DEFAULT_ROUNDS } from '../../data/ratings'
 import { useBackHandler } from '../../native/backHandler'
 import ModeStep from './ModeStep'
 import CategoryStep from './CategoryStep'
@@ -23,6 +24,7 @@ export default function Onboarding({ onComplete, prefsSlot }) {
   const [mode, setMode] = useState(null)
   const [customCategories, setCustomCategories] = useState([])
   const [players, setPlayers] = useState(DEFAULT_PLAYERS)
+  const [rounds, setRounds] = useState(DEFAULT_ROUNDS)
 
   const steps = mode === 'custom' ? CUSTOM_STEPS : BASE_STEPS
   const totalSteps = steps.length
@@ -55,6 +57,7 @@ export default function Onboarding({ onComplete, prefsSlot }) {
       players: finalPlayers,
       mode,
       customCategories: mode === 'custom' ? customCategories : [],
+      rounds,
     })
   }
 
@@ -114,6 +117,8 @@ export default function Onboarding({ onComplete, prefsSlot }) {
               mode={mode}
               players={players}
               onPlayersChange={setPlayers}
+              rounds={rounds}
+              onRoundsChange={setRounds}
               onBack={() => goTo(step - 1)}
               onStart={handleStart}
             />

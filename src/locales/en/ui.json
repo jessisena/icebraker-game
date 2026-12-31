@@ -179,7 +179,8 @@
   "scoreStrip": {
     "label": "Scores",
     "chip_one": "{{name}}, {{count}} point",
-    "chip_other": "{{name}}, {{count}} points"
+    "chip_other": "{{name}}, {{count}} points",
+    "leading": "in the lead"
   },
   "prediction": {
     "banner": "🔮 {{guesser}}, guess first! Say what you think {{answerer}} will answer.",

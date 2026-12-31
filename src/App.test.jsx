@@ -38,8 +38,9 @@ describe('App — a full game', () => {
     expect(within(strip).getByLabelText('Alice, 0 points')).toHaveAttribute('aria-current', 'true')
 
     await answerTurn(user)
-    expect(await screen.findByText('+2 · Alice takes the lead!')).toBeInTheDocument()
-    expect(within(strip).getByLabelText('Alice, 2 points')).toBeInTheDocument()
+    expect(await screen.findByRole('status')).toHaveTextContent('+2 · Alice takes the lead!')
+    expect(within(strip).getByLabelText('Alice, 2 points, in the lead')).toBeInTheDocument()
+    expect(within(strip).getByText('+2')).toBeInTheDocument()
 
     await answerTurn(user, /bad/i)
     expect(await screen.findByRole('heading', { name: /who among us/i })).toBeInTheDocument()

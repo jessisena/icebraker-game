@@ -975,6 +975,23 @@ describe('useGame — Couples prediction', () => {
 })
 
 describe('useGame — score feedback', () => {
+  it('gives each score event a new id and never crowns in Couples', () => {
+    localStorage.clear()
+    localStorage.setItem('storageVersion', String(STORAGE_VERSION))
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players: FOUR_PLAYERS.slice(0, 2), mode: 'couples' }))
+
+    act(() => result.current.handleCategorySelect('spark'))
+    act(() => result.current.submitRating(RATING.good))
+    const firstId = result.current.scoreEvent.id
+    act(() => result.current.handleCategorySelect('spark'))
+    act(() => result.current.submitRating(RATING.good))
+
+    expect(result.current.scoreEvent.id).toBeGreaterThan(firstId)
+    expect(result.current.scoreEvent.message).toBe('+2 points for Bob')
+    expect(result.current.leaderName).toBeNull()
+  })
+
   beforeEach(() => {
     clearGameStorage()
     i18n.changeLanguage('en')
@@ -988,7 +1005,13 @@ describe('useGame — score feedback', () => {
     act(() => result.current.handleCategorySelect('spark'))
     act(() => result.current.submitRating(RATING.good))
 
-    expect(result.current.toast).toBe('+2 · Alice takes the lead!')
+    expect(result.current.scoreEvent).toMatchObject({
+      name: 'Alice',
+      points: 2,
+      message: '+2 · Alice takes the lead!',
+    })
+    expect(result.current.toast).toBe('')
+    expect(result.current.leaderName).toBe('Alice')
   })
 
   it('announces zero points without a lead callout', () => {
@@ -998,7 +1021,12 @@ describe('useGame — score feedback', () => {
     act(() => result.current.handleCategorySelect('spark'))
     act(() => result.current.submitRating(RATING.bad))
 
-    expect(result.current.toast).toBe('No points this time, Alice. Next one!')
+    expect(result.current.scoreEvent).toMatchObject({
+      name: 'Alice',
+      points: 0,
+      message: 'No points this time, Alice. Next one!',
+    })
+    expect(result.current.leaderName).toBeNull()
   })
 })
 
@@ -1087,7 +1115,7 @@ describe('useGame — group cards', () => {
     })
     const bob = result.current.sortedPlayers.find((p) => p.name === 'Bob')
     expect(bob).toMatchObject({ total: 5, turns: 3 })
-    expect(result.current.toast).toMatch(/Bob/)
+    expect(result.current.scoreEvent).toMatchObject({ name: 'Bob', points: 2 })
     expect(result.current.phase).toBe('selecting-category')
   })
 

@@ -179,7 +179,8 @@
   "scoreStrip": {
     "label": "Marcador",
     "chip_one": "{{name}}, {{count}} punto",
-    "chip_other": "{{name}}, {{count}} puntos"
+    "chip_other": "{{name}}, {{count}} puntos",
+    "leading": "va en cabeza"
   },
   "prediction": {
     "banner": "🔮 {{guesser}}, ¡adivina primero! Di lo que crees que responderá {{answerer}}.",

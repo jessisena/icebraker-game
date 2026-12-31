@@ -78,6 +78,8 @@ function App() {
           players={game.players}
           ranked={game.sortedPlayers}
           currentPlayerName={currentPlayerData.name}
+          scoreEvent={game.scoreEvent}
+          leaderName={game.leaderName}
         />
         <h1 className={styles.playerNames}>
           {game.players.map((p, i) => (

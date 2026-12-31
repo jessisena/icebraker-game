@@ -114,6 +114,9 @@ export default function useGame() {
   const [timerActive, setTimerActive] = useState(false)
   const [confirmModal, setConfirmModal] = useState(null)
   const [toast, setToast] = useState('')
+  /* Last points earned, shown on the score strip: { id, name, points, message } */
+  const [scoreEvent, setScoreEvent] = useState(null)
+  const scoreEventId = useRef(0)
   const [showLeaderboard, setShowLeaderboard] = useState(false)
 
   // Saved data from an older storage version: drop ratings, remap identity to current options
@@ -302,6 +305,7 @@ export default function useGame() {
     removeSavedRemaining()
     removeRounds()
     removePredictionSchedule()
+    setScoreEvent(null)
     removeGroupCards()
     removeSavedGroupPool()
     setGroupPool(initialGroupPool())
@@ -335,6 +339,7 @@ export default function useGame() {
     setCategoryQuestions({ ...INITIAL_QUESTIONS })
     setRatings(Object.fromEntries(players.map((p) => [p.name, []])))
     setPredictionSchedule(mode === 'couples' ? schedulePredictions(players, rounds) : null)
+    setScoreEvent(null)
     setPendingPrediction(null)
     setCurrentPlayer(0)
     setSelectedCategory(null)
@@ -402,13 +407,17 @@ export default function useGame() {
   }
 
   const announcePoints = (prevRatings, nextRatings, playerName) => {
-    const message = feedbackMessage(
-      rankPlayers(players, prevRatings),
-      rankPlayers(players, nextRatings),
-      playerName,
-      mode
-    )
-    setToast(t(message.key, message.params))
+    const prev = rankPlayers(players, prevRatings)
+    const next = rankPlayers(players, nextRatings)
+    const message = feedbackMessage(prev, next, playerName, mode)
+    const totalOf = (ranked) => ranked.find((p) => p.name === playerName).total
+    scoreEventId.current += 1
+    setScoreEvent({
+      id: scoreEventId.current,
+      name: playerName,
+      points: totalOf(next) - totalOf(prev),
+      message: t(message.key, message.params),
+    })
   }
 
   const endTurn = (nextRatings) => {
@@ -595,6 +604,9 @@ export default function useGame() {
 
   const sortedPlayers = Array.isArray(players) ? rankPlayers(players, ratings) : []
   const prediction = currentPrediction()
+  const [first, second] = sortedPlayers
+  const leaderName =
+    mode !== 'couples' && first && second && first.total > second.total ? first.name : null
   const awards =
     phase === 'game-over' && Array.isArray(players)
       ? computeAwards(players, ratings, mode, groupCardsState)
@@ -625,6 +637,8 @@ export default function useGame() {
     questionSource,
     groupCard,
     awards,
+    scoreEvent,
+    leaderName,
     isFinalRound: round === rounds,
     filteredCategories,
     sortedPlayers,

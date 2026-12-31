@@ -177,5 +177,26 @@
     "label": "Scores",
     "chip_one": "{{name}}, {{count}} point",
     "chip_other": "{{name}}, {{count}} points"
+  },
+  "groupCard": {
+    "eyebrow": "Group card · everyone plays",
+    "formats": {
+      "whoAmongUs": "Who among us…",
+      "wouldYouRather": "Would you rather…",
+      "roundOf": "Round of…"
+    },
+    "instructions": {
+      "whoAmongUs": "On 3, 2, 1, everyone points at the person who fits best.",
+      "whoAmongUsCouples": "On 3, 2, 1, both of you point. Agree and you have an answer; disagree and it's a tie.",
+      "wouldYouRather": "On 3, 2, 1, everyone answers at the same moment. Then defend your choice!",
+      "roundOf": "Take turns naming one, starting with {{name}}. Get stuck or repeat one and you're out."
+    },
+    "pick": {
+      "whoAmongUs": "Who got the most fingers?",
+      "roundOf": "Who's the last one standing? (+2 points)"
+    },
+    "tie": "Tie",
+    "next": "Next",
+    "skip": "Skip card"
   }
 }

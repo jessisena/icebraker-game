@@ -177,5 +177,26 @@
     "label": "Marcador",
     "chip_one": "{{name}}, {{count}} punto",
     "chip_other": "{{name}}, {{count}} puntos"
+  },
+  "groupCard": {
+    "eyebrow": "Carta de grupo · juega toda la mesa",
+    "formats": {
+      "whoAmongUs": "¿Quién de aquí…?",
+      "wouldYouRather": "¿Qué prefieres…?",
+      "roundOf": "Ronda de…"
+    },
+    "instructions": {
+      "whoAmongUs": "A la de 3, 2, 1, todo el mundo señala a quien mejor encaje.",
+      "whoAmongUsCouples": "A la de 3, 2, 1, señaláis a la vez. Si coincidís, ya tenéis respuesta; si no, es empate.",
+      "wouldYouRather": "A la de 3, 2, 1, respondéis a la vez. ¡Luego defended vuestra elección!",
+      "roundOf": "Por turnos, cada cual dice uno, empezando por {{name}}. Si te quedas en blanco o repites, quedas fuera."
+    },
+    "pick": {
+      "whoAmongUs": "¿A quién han señalado más?",
+      "roundOf": "¿Quién ha aguantado hasta el final? (+2 puntos)"
+    },
+    "tie": "Empate",
+    "next": "Siguiente",
+    "skip": "Saltar carta"
   }
 }

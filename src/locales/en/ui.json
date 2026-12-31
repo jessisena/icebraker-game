@@ -54,7 +54,9 @@
     "nowPlaying": "Playing now",
     "themeLight": "Switch to light theme",
     "themeDark": "Switch to dark theme",
-    "langSwitch": "Español"
+    "langSwitch": "Español",
+    "round": "Round {{round}} of {{rounds}}",
+    "finalRound": "Final round"
   },
   "mode": {
     "heading": "How will you play?",

@@ -1,5 +1,5 @@
 import { renderHook, act } from '@testing-library/react'
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest'
 import { I18nextProvider } from 'react-i18next'
 import i18n from '../i18n'
 import useGame from './useGame'
@@ -733,7 +733,7 @@ describe('useGame — rounds', () => {
   it('ends the game after the chosen number of rounds', () => {
     const players = FOUR_PLAYERS.slice(0, 2)
     const { result } = renderHook(() => useGame(), { wrapper })
-    act(() => result.current.startGame({ players, mode: 'couples', rounds: 3 }))
+    act(() => result.current.startGame({ players, mode: 'friends', rounds: 3 }))
 
     for (let turn = 0; turn < 5; turn++) {
       playTurn(result)
@@ -845,5 +845,168 @@ describe('useGame — rating entries', () => {
     const [entry] = result.current.ratings.Alice
     expect(entry.category).toBe('decadesTape')
     expect(entry.questionId).toMatch(/^198\d\|.+\|.+$/)
+  })
+})
+
+describe('useGame — Couples prediction', () => {
+  const COUPLE = FOUR_PLAYERS.slice(0, 2)
+
+  beforeEach(() => {
+    clearGameStorage()
+    i18n.changeLanguage('en')
+    localStorage.setItem('storageVersion', String(STORAGE_VERSION))
+    // With random 0, a 3-round game puts both guesses in round 2: Bob guesses on turn 2
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+  })
+
+  afterEach(() => vi.restoreAllMocks())
+
+  const playTurn = (result, category = 'spark', value = RATING.good) => {
+    act(() => result.current.handleCategorySelect(category))
+    act(() => result.current.proceedToRating())
+    act(() => result.current.submitRating(value))
+  }
+
+  const startCouple = (rounds = 3) => {
+    const hook = renderHook(() => useGame(), { wrapper })
+    act(() => hook.result.current.startGame({ players: COUPLE, mode: 'couples', rounds }))
+    return hook.result
+  }
+
+  it('schedules guesses for Couples and none for other modes', () => {
+    const result = startCouple()
+    expect(JSON.parse(localStorage.getItem('gamePredictions'))).toEqual({ Alice: [3], Bob: [2] })
+
+    act(() => result.current.startGame({ players: COUPLE, mode: 'friends', rounds: 3 }))
+    expect(JSON.parse(localStorage.getItem('gamePredictions'))).toBeNull()
+  })
+
+  it('asks the partner to guess first on a scheduled turn', () => {
+    const result = startCouple()
+    playTurn(result)
+    playTurn(result)
+
+    act(() => result.current.handleCategorySelect('spark'))
+
+    expect(result.current.prediction).toMatchObject({
+      guesser: { name: 'Bob' },
+      answerer: { name: 'Alice' },
+    })
+  })
+
+  it('goes from the answer vote to judging the guess, then to the next turn', () => {
+    const result = startCouple()
+    playTurn(result)
+    playTurn(result)
+
+    playTurn(result, 'spark', RATING.neutral)
+    expect(result.current.phase).toBe('showing-prediction-rating')
+    expect(result.current.pendingPrediction.guesser.name).toBe('Bob')
+
+    act(() => result.current.submitPrediction(RATING.good))
+
+    expect(result.current.phase).toBe('selecting-category')
+    expect(result.current.currentPlayer).toBe(1)
+    const bobsLast = result.current.ratings.Bob.at(-1)
+    expect(bobsLast).toMatchObject({ value: RATING.good, kind: ENTRY_KIND.prediction })
+    expect(result.current.ratings.Alice.at(-1)).toMatchObject({
+      value: RATING.neutral,
+      kind: ENTRY_KIND.answer,
+    })
+  })
+
+  it('keeps the guess due when the question is left', () => {
+    const result = startCouple()
+    playTurn(result)
+    playTurn(result)
+
+    act(() => result.current.handleCategorySelect('spark'))
+    act(() => result.current.goBack())
+    expect(result.current.prediction).toBeNull()
+
+    act(() => result.current.handleCategorySelect('roots'))
+    expect(result.current.prediction?.guesser.name).toBe('Bob')
+  })
+
+  it('carries the guess past an excluded category', () => {
+    const result = startCouple()
+    playTurn(result)
+    playTurn(result)
+
+    act(() => result.current.handleCategorySelect('absurdista'))
+
+    expect(result.current.prediction).toBeNull()
+  })
+
+  it('does not ask for guesses outside Couples mode', () => {
+    const hook = renderHook(() => useGame(), { wrapper })
+    act(() => hook.result.current.startGame({ players: COUPLE, mode: 'friends', rounds: 3 }))
+    playTurn(hook.result)
+    playTurn(hook.result)
+
+    act(() => hook.result.current.handleCategorySelect('spark'))
+
+    expect(hook.result.current.prediction).toBeNull()
+  })
+
+  it('ends the game after the last guess of the final round is judged', () => {
+    const result = startCouple()
+    for (let turn = 0; turn < 6; turn++) {
+      playTurn(result)
+      if (result.current.phase === 'showing-prediction-rating') {
+        act(() => result.current.submitPrediction(RATING.bad))
+      }
+    }
+
+    expect(result.current.phase).toBe('game-over')
+    expect(result.current.sortedPlayers.map((p) => p.turns)).toEqual([3, 3])
+  })
+})
+
+describe('useGame — score feedback', () => {
+  beforeEach(() => {
+    clearGameStorage()
+    i18n.changeLanguage('en')
+    localStorage.setItem('storageVersion', String(STORAGE_VERSION))
+  })
+
+  it('announces the points and a new leader after a vote', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players: FOUR_PLAYERS, mode: 'friends' }))
+
+    act(() => result.current.handleCategorySelect('spark'))
+    act(() => result.current.submitRating(RATING.good))
+
+    expect(result.current.toast).toBe('+2 · Alice takes the lead!')
+  })
+
+  it('announces zero points without a lead callout', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players: FOUR_PLAYERS, mode: 'friends' }))
+
+    act(() => result.current.handleCategorySelect('spark'))
+    act(() => result.current.submitRating(RATING.bad))
+
+    expect(result.current.toast).toBe('No points this time, Alice. Next one!')
+  })
+})
+
+describe('useGame — surprise source', () => {
+  beforeEach(() => {
+    clearGameStorage()
+    i18n.changeLanguage('en')
+    localStorage.setItem('storageVersion', String(STORAGE_VERSION))
+  })
+
+  it('exposes where a surprise question came from until the vote', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() => result.current.startGame({ players: FOUR_PLAYERS, mode: 'friends' }))
+
+    act(() => result.current.handleCategorySelect('all'))
+    const source = result.current.questionSource
+    expect(Object.keys(result.current.filteredCategories)).toContain(source)
+
+    act(() => result.current.submitRating(RATING.good))
+    expect(result.current.questionSource).toBeNull()
   })
 })

@@ -54,7 +54,9 @@
     "nowPlaying": "Juega ahora",
     "themeLight": "Cambiar a tema claro",
     "themeDark": "Cambiar a tema oscuro",
-    "langSwitch": "English"
+    "langSwitch": "English",
+    "round": "Ronda {{round}} de {{rounds}}",
+    "finalRound": "Última ronda"
   },
   "mode": {
     "heading": "¿Cómo van a jugar?",

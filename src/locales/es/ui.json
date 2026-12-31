@@ -157,5 +157,16 @@
     "deckHeading": "{{name}}, elige tu carta",
     "colorHeading": "Y un color",
     "takenBy": "{{label}}, ya es de {{owner}}"
+  },
+  "feedback": {
+    "points_one": "+{{count}} punto para {{name}}",
+    "points_other": "+{{count}} puntos para {{name}}",
+    "zero": "Esta vez no sumaste, {{name}}. ¡A por la próxima!",
+    "takesLead": "+{{points}} · ¡{{name}} se pone en cabeza!"
+  },
+  "scoreStrip": {
+    "label": "Marcador",
+    "chip_one": "{{name}}, {{count}} punto",
+    "chip_other": "{{name}}, {{count}} puntos"
   }
 }

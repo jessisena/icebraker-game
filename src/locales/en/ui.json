@@ -157,5 +157,16 @@
     "deckHeading": "{{name}}, pick your card",
     "colorHeading": "And a color",
     "takenBy": "{{label}}, taken by {{owner}}"
+  },
+  "feedback": {
+    "points_one": "+{{count}} point for {{name}}",
+    "points_other": "+{{count}} points for {{name}}",
+    "zero": "No points this time, {{name}}. Next one!",
+    "takesLead": "+{{points}} · {{name}} takes the lead!"
+  },
+  "scoreStrip": {
+    "label": "Scores",
+    "chip_one": "{{name}}, {{count}} point",
+    "chip_other": "{{name}}, {{count}} points"
   }
 }

@@ -35,6 +35,15 @@
       "turquoise": "Turquoise",
       "amethyst": "Amethyst",
       "rose": "Rose"
+    },
+    "rounds": {
+      "label": "Game length",
+      "hint": {
+        "3": "Quick",
+        "5": "Classic",
+        "8": "Long night"
+      },
+      "helper": "{{n}} rounds: everyone answers {{n}} times"
     }
   },
   "game": {

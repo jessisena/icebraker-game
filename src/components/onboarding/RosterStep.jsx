@@ -2,6 +2,7 @@ import { useState, useId } from 'react'
 import PropTypes from 'prop-types'
 import { useTranslation } from 'react-i18next'
 import { avatars, colors } from '../../data/options'
+import { ROUND_OPTIONS } from '../../data/ratings'
 import AvatarGlyph from '../AvatarGlyph'
 import CardDeck from '../pickers/CardDeck'
 import ColorPicker from '../pickers/ColorPicker'
@@ -11,7 +12,15 @@ import styles from './RosterStep.module.css'
 const MIN_PLAYERS = 2
 const MAX_PLAYERS = 6
 
-export default function RosterStep({ mode, players, onPlayersChange, onBack, onStart }) {
+export default function RosterStep({
+  mode,
+  players,
+  onPlayersChange,
+  rounds,
+  onRoundsChange,
+  onBack,
+  onStart,
+}) {
   const { t } = useTranslation()
   const [expandedIndex, setExpandedIndex] = useState(0)
   const [errors, setErrors] = useState({})
@@ -122,6 +131,8 @@ export default function RosterStep({ mode, players, onPlayersChange, onBack, onS
         </button>
       )}
 
+      <RoundsPicker rounds={rounds} onChange={onRoundsChange} />
+
       <div className={styles.actions}>
         <Button variant="ghost" onClick={onBack} type="button">
           {t('setup.back')}
@@ -144,6 +155,8 @@ RosterStep.propTypes = {
     })
   ).isRequired,
   onPlayersChange: PropTypes.func.isRequired,
+  rounds: PropTypes.oneOf(ROUND_OPTIONS).isRequired,
+  onRoundsChange: PropTypes.func.isRequired,
   onBack: PropTypes.func.isRequired,
   onStart: PropTypes.func.isRequired,
 }
@@ -153,6 +166,38 @@ const playerShape = PropTypes.shape({
   avatar: PropTypes.string.isRequired,
   color: PropTypes.string.isRequired,
 })
+
+function RoundsPicker({ rounds, onChange }) {
+  const { t } = useTranslation()
+
+  return (
+    <fieldset className={styles.rounds}>
+      <legend className={styles.roundsLegend}>{t('setup.rounds.label')}</legend>
+      <div className={styles.roundsOptions}>
+        {ROUND_OPTIONS.map((option) => (
+          <label key={option} className={styles.roundsOption}>
+            <input
+              type="radio"
+              name="rounds"
+              value={option}
+              checked={rounds === option}
+              onChange={() => onChange(option)}
+              className={styles.roundsInput}
+            />
+            <span className={styles.roundsCount}>{option}</span>
+            <span className={styles.roundsHint}>{t(`setup.rounds.hint.${option}`)}</span>
+          </label>
+        ))}
+      </div>
+      <p className={styles.roundsHelper}>{t('setup.rounds.helper', { n: rounds })}</p>
+    </fieldset>
+  )
+}
+
+RoundsPicker.propTypes = {
+  rounds: PropTypes.oneOf(ROUND_OPTIONS).isRequired,
+  onChange: PropTypes.func.isRequired,
+}
 
 function MiniCard({ avatar, color }) {
   return (

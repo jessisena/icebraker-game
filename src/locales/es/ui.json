@@ -35,6 +35,15 @@
       "turquoise": "Turquesa",
       "amethyst": "Amatista",
       "rose": "Rosa"
+    },
+    "rounds": {
+      "label": "Duración de la partida",
+      "hint": {
+        "3": "Rápida",
+        "5": "Clásica",
+        "8": "Noche larga"
+      },
+      "helper": "{{n}} rondas: cada persona responde {{n}} veces"
     }
   },
   "game": {

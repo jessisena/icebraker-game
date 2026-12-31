@@ -17,12 +17,21 @@ import {
 } from '../assets/questions'
 import useLocalStorage from './useLocalStorage'
 import { avatars, colors } from '../data/options'
-import { STORAGE_VERSION, ENTRY_KIND, ROUND_OPTIONS, DEFAULT_ROUNDS } from '../data/ratings'
+import { RATING, STORAGE_VERSION, ENTRY_KIND, ROUND_OPTIONS, DEFAULT_ROUNDS } from '../data/ratings'
 import { rankPlayers, currentRound, countAnswers } from '../game/scoring'
 import { feedbackMessage } from '../game/feedback'
 import { schedulePredictions, predictionDue } from '../game/predictions'
+import {
+  formatForRound,
+  shouldShowGroupCard,
+  drawGroupCard,
+  initialGroupPool,
+} from '../game/groupCards'
+import { computeAwards } from '../game/awards'
 import { toRemainingIds, fromRemainingIds, questionKey } from '../game/pool'
 import { exitApp, tap, buzz } from '../native/platform'
+
+const EMPTY_GROUP_CARDS = { played: 0, mostLikely: {} }
 
 const INITIAL_QUESTIONS = {
   spark: [...spark],
@@ -71,6 +80,20 @@ export default function useGame() {
     Number.isInteger(storedCurrentPlayer) && storedCurrentPlayer < playerCount
       ? storedCurrentPlayer
       : 0
+  const [storedGroupCards, setGroupCards, removeGroupCards] = useLocalStorage(
+    'gameGroupCards',
+    EMPTY_GROUP_CARDS
+  )
+  const groupCardsState = storedGroupCards ?? EMPTY_GROUP_CARDS
+  const [savedGroupPool, setSavedGroupPool, removeSavedGroupPool] = useLocalStorage(
+    'gameGroupPool',
+    null
+  )
+  const [groupPool, setGroupPool] = useState(() =>
+    fromRemainingIds(initialGroupPool(), savedGroupPool)
+  )
+  /* The group card on screen: { card, format } */
+  const [groupCard, setGroupCard] = useState(null)
   const [savedRemaining, setSavedRemaining, removeSavedRemaining] = useLocalStorage(
     'gameRemaining',
     null
@@ -119,8 +142,16 @@ export default function useGame() {
       setPhase('selecting-mode')
       return
     }
+    if (shouldShowGroupCard(ratings, players.length, groupCardsState)) {
+      showGroupCard()
+      return
+    }
     setPhase(isGameOver(ratings, categoryQuestions) ? 'game-over' : 'selecting-category')
   }, [players]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (gameStarted) setSavedGroupPool(toRemainingIds(groupPool))
+  }, [gameStarted, groupPool]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (gameStarted) setSavedRemaining(toRemainingIds(categoryQuestions))
@@ -234,6 +265,8 @@ export default function useGame() {
     setMode(gameMode)
     setCustomCategories(gameMode === 'custom' ? picked : [])
     setGameStarted(true)
+    setGroupCards(EMPTY_GROUP_CARDS)
+    setGroupPool(initialGroupPool())
     setCategoryQuestions({ ...INITIAL_QUESTIONS })
     setCurrentPlayer(0)
     setPhase('selecting-category')
@@ -269,6 +302,10 @@ export default function useGame() {
     removeSavedRemaining()
     removeRounds()
     removePredictionSchedule()
+    removeGroupCards()
+    removeSavedGroupPool()
+    setGroupPool(initialGroupPool())
+    setGroupCard(null)
     setPendingPrediction(null)
     setCategoryQuestions({ ...INITIAL_QUESTIONS })
     setPhase('selecting-mode')
@@ -292,6 +329,9 @@ export default function useGame() {
 
   const replayGame = () => {
     if (!players) return
+    setGroupCards(EMPTY_GROUP_CARDS)
+    setGroupPool(initialGroupPool())
+    setGroupCard(null)
     setCategoryQuestions({ ...INITIAL_QUESTIONS })
     setRatings(Object.fromEntries(players.map((p) => [p.name, []])))
     setPredictionSchedule(mode === 'couples' ? schedulePredictions(players, rounds) : null)
@@ -372,10 +412,55 @@ export default function useGame() {
   }
 
   const endTurn = (nextRatings) => {
+    if (shouldShowGroupCard(nextRatings, players.length, groupCardsState)) {
+      withTransition(showGroupCard)
+      return
+    }
     withTransition(() => {
       setPhase(isGameOver(nextRatings, categoryQuestions) ? 'game-over' : 'selecting-category')
     })
   }
+
+  function showGroupCard() {
+    const format = formatForRound(groupCardsState.played + 1)
+    const { card, pool } = drawGroupCard(groupPool, format)
+    setGroupPool(pool)
+    setGroupCard({ card, format })
+    setPhase('showing-group-card')
+  }
+
+  /**
+   * Record the group card's result and move on to the next round or game over.
+   *
+   * @param {{ winner?: string, mostLikely?: string }} result - The "Round of" winner gets +2;
+   *   the "Who among us" pick is counted for the award. An empty object records nothing.
+   */
+  const submitGroupCard = ({ winner, mostLikely } = {}) => {
+    tap()
+    let nextRatings = ratings
+    if (winner) {
+      const entry = {
+        value: RATING.good,
+        category: groupCard.format,
+        questionId: groupCard.card.id,
+        kind: ENTRY_KIND.group,
+      }
+      nextRatings = { ...ratings, [winner]: [...(ratings[winner] || []), entry] }
+      setRatings(nextRatings)
+      announcePoints(ratings, nextRatings, winner)
+    }
+    const picks = groupCardsState.mostLikely
+    setGroupCards({
+      played: groupCardsState.played + 1,
+      mostLikely: mostLikely ? { ...picks, [mostLikely]: (picks[mostLikely] ?? 0) + 1 } : picks,
+    })
+    setGroupCard(null)
+    withTransition(() => {
+      setPhase(isGameOver(nextRatings, categoryQuestions) ? 'game-over' : 'selecting-category')
+    })
+  }
+
+  const skipGroupCard = () => submitGroupCard({})
 
   const submitRating = (value) => {
     tap()
@@ -510,6 +595,10 @@ export default function useGame() {
 
   const sortedPlayers = Array.isArray(players) ? rankPlayers(players, ratings) : []
   const prediction = currentPrediction()
+  const awards =
+    phase === 'game-over' && Array.isArray(players)
+      ? computeAwards(players, ratings, mode, groupCardsState)
+      : []
   const round = Math.min(currentRound(ratings, playerCount), rounds)
 
   return {
@@ -534,6 +623,8 @@ export default function useGame() {
     prediction,
     pendingPrediction,
     questionSource,
+    groupCard,
+    awards,
     isFinalRound: round === rounds,
     filteredCategories,
     sortedPlayers,
@@ -549,6 +640,8 @@ export default function useGame() {
     handleTimerComplete,
     submitRating,
     submitPrediction,
+    submitGroupCard,
+    skipGroupCard,
     handleSkip,
     goBack,
     offerExit,

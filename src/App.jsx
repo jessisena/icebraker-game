@@ -15,6 +15,7 @@ import RatingPanel from './components/RatingPanel'
 import Leaderboard from './components/Leaderboard'
 import ScoreStrip from './components/ScoreStrip'
 import PredictionPanel from './components/PredictionPanel'
+import GroupCard from './components/GroupCard'
 import GameOver from './components/GameOver'
 import PrefsToggles from './components/PrefsToggles'
 import Button from './components/primitives/Button'
@@ -196,9 +197,22 @@ function App() {
           </>
         )}
 
+        {game.phase === 'showing-group-card' && game.groupCard && (
+          <GroupCard
+            card={game.groupCard.card}
+            format={game.groupCard.format}
+            players={game.players}
+            mode={game.mode}
+            starterName={currentPlayerData.name}
+            onSubmit={game.submitGroupCard}
+            onSkip={game.skipGroupCard}
+          />
+        )}
+
         {game.phase === 'game-over' && (
           <GameOver
             players={game.sortedPlayers}
+            awards={game.awards}
             onReplay={game.replayGame}
             onReset={game.resetGame}
           />

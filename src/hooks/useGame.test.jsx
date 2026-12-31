@@ -651,7 +651,8 @@ describe('useGame — custom mode', () => {
     }
 
     expect(result.current.categoryQuestions.dilemma).toHaveLength(0)
-    expect(result.current.round).toBe(2)
+    expect(result.current.phase).toBe('showing-group-card')
+    act(() => result.current.skipGroupCard())
     expect(result.current.phase).toBe('game-over')
   })
 
@@ -700,6 +701,9 @@ describe('useGame — rounds', () => {
     act(() => result.current.handleCategorySelect(category))
     act(() => result.current.proceedToRating())
     act(() => result.current.submitRating(value))
+    if (result.current.phase === 'showing-group-card') {
+      act(() => result.current.skipGroupCard())
+    }
   }
 
   it('defaults to 5 rounds and starts in round 1', () => {
@@ -753,6 +757,7 @@ describe('useGame — rounds', () => {
     localStorage.setItem('gamePlayers', JSON.stringify(players))
     localStorage.setItem('gameMode', JSON.stringify('couples'))
     localStorage.setItem('gameRounds', JSON.stringify(3))
+    localStorage.setItem('gameGroupCards', JSON.stringify({ played: 3, mostLikely: {} }))
     localStorage.setItem(
       'playerRatings',
       JSON.stringify({
@@ -865,6 +870,9 @@ describe('useGame — Couples prediction', () => {
     act(() => result.current.handleCategorySelect(category))
     act(() => result.current.proceedToRating())
     act(() => result.current.submitRating(value))
+    if (result.current.phase === 'showing-group-card') {
+      act(() => result.current.skipGroupCard())
+    }
   }
 
   const startCouple = (rounds = 3) => {
@@ -956,6 +964,9 @@ describe('useGame — Couples prediction', () => {
       if (result.current.phase === 'showing-prediction-rating') {
         act(() => result.current.submitPrediction(RATING.bad))
       }
+      if (result.current.phase === 'showing-group-card') {
+        act(() => result.current.skipGroupCard())
+      }
     }
 
     expect(result.current.phase).toBe('game-over')
@@ -1008,5 +1019,198 @@ describe('useGame — surprise source', () => {
 
     act(() => result.current.submitRating(RATING.good))
     expect(result.current.questionSource).toBeNull()
+  })
+})
+
+describe('useGame — group cards', () => {
+  beforeEach(() => {
+    clearGameStorage()
+    i18n.changeLanguage('en')
+    localStorage.setItem('storageVersion', String(STORAGE_VERSION))
+  })
+
+  const answerTurn = (result) => {
+    act(() => result.current.handleCategorySelect('spark'))
+    act(() => result.current.submitRating(RATING.neutral))
+  }
+
+  const playRound = (result) => {
+    for (let i = 0; i < result.current.players.length; i++) answerTurn(result)
+  }
+
+  const start = (players = FOUR_PLAYERS.slice(0, 3), rounds = 5) => {
+    const hook = renderHook(() => useGame(), { wrapper })
+    act(() => hook.result.current.startGame({ players, mode: 'friends', rounds }))
+    return hook.result
+  }
+
+  it('shows a group card after exactly one answer per player', () => {
+    const result = start()
+    answerTurn(result)
+    answerTurn(result)
+    expect(result.current.phase).toBe('selecting-category')
+
+    answerTurn(result)
+
+    expect(result.current.phase).toBe('showing-group-card')
+    expect(result.current.groupCard.format).toBe('whoAmongUs')
+  })
+
+  it('rotates the format each round', () => {
+    const result = start()
+    const formats = []
+    for (let r = 0; r < 4; r++) {
+      playRound(result)
+      formats.push(result.current.groupCard.format)
+      act(() => result.current.skipGroupCard())
+    }
+
+    expect(formats).toEqual(['whoAmongUs', 'wouldYouRather', 'roundOf', 'whoAmongUs'])
+  })
+
+  it('gives +2 to the "Round of" winner as a group entry', () => {
+    const result = start()
+    for (let r = 0; r < 2; r++) {
+      playRound(result)
+      act(() => result.current.skipGroupCard())
+    }
+    playRound(result)
+    const { card } = result.current.groupCard
+
+    act(() => result.current.submitGroupCard({ winner: 'Bob' }))
+
+    expect(result.current.ratings.Bob.at(-1)).toEqual({
+      value: 2,
+      category: 'roundOf',
+      questionId: card.id,
+      kind: ENTRY_KIND.group,
+    })
+    const bob = result.current.sortedPlayers.find((p) => p.name === 'Bob')
+    expect(bob).toMatchObject({ total: 5, turns: 3 })
+    expect(result.current.toast).toMatch(/Bob/)
+    expect(result.current.phase).toBe('selecting-category')
+  })
+
+  it('counts "Who among us" picks and gives no points for them', () => {
+    const result = start()
+    playRound(result)
+
+    act(() => result.current.submitGroupCard({ mostLikely: 'Carol' }))
+
+    expect(JSON.parse(localStorage.getItem('gameGroupCards'))).toEqual({
+      played: 1,
+      mostLikely: { Carol: 1 },
+    })
+    expect(result.current.sortedPlayers.map((p) => p.total)).toEqual([1, 1, 1])
+  })
+
+  it('counts a skipped card as played without points', () => {
+    const result = start()
+    playRound(result)
+
+    act(() => result.current.skipGroupCard())
+
+    expect(JSON.parse(localStorage.getItem('gameGroupCards')).played).toBe(1)
+    expect(result.current.round).toBe(2)
+    expect(result.current.phase).toBe('selecting-category')
+  })
+
+  it('does not repeat a card within a game', () => {
+    const result = start(FOUR_PLAYERS.slice(0, 2), 8)
+    const seen = new Set()
+    for (let r = 0; r < 8; r++) {
+      playRound(result)
+      seen.add(result.current.groupCard.card.id)
+      act(() => result.current.skipGroupCard())
+    }
+
+    expect(seen.size).toBe(8)
+  })
+
+  it('shows the card again after a reload mid-card', () => {
+    const first = renderHook(() => useGame(), { wrapper })
+    act(() =>
+      first.result.current.startGame({ players: FOUR_PLAYERS.slice(0, 2), mode: 'friends' })
+    )
+    playRound(first.result)
+    expect(first.result.current.phase).toBe('showing-group-card')
+    first.unmount()
+
+    const { result } = renderHook(() => useGame(), { wrapper })
+
+    expect(result.current.phase).toBe('showing-group-card')
+    expect(result.current.groupCard.format).toBe('whoAmongUs')
+  })
+
+  it("plays the final round's card before game over", () => {
+    const result = start(FOUR_PLAYERS.slice(0, 2), 3)
+    for (let r = 0; r < 2; r++) {
+      playRound(result)
+      act(() => result.current.skipGroupCard())
+    }
+    playRound(result)
+    expect(result.current.phase).toBe('showing-group-card')
+
+    act(() => result.current.submitGroupCard({ winner: 'Alice' }))
+
+    expect(result.current.phase).toBe('game-over')
+  })
+
+  it('does not step back from a group card', () => {
+    const result = start()
+    playRound(result)
+
+    let handled
+    act(() => {
+      handled = result.current.goBack()
+    })
+
+    expect(handled).toBe(false)
+    expect(result.current.phase).toBe('showing-group-card')
+  })
+
+  it('replayGame starts the group cards over', () => {
+    const result = start()
+    playRound(result)
+    act(() => result.current.submitGroupCard({ mostLikely: 'Alice' }))
+
+    act(() => result.current.replayGame())
+
+    expect(JSON.parse(localStorage.getItem('gameGroupCards'))).toEqual({
+      played: 0,
+      mostLikely: {},
+    })
+  })
+})
+
+describe('useGame — awards', () => {
+  beforeEach(() => {
+    clearGameStorage()
+    i18n.changeLanguage('en')
+    localStorage.setItem('storageVersion', String(STORAGE_VERSION))
+  })
+
+  it('computes awards only at game over', () => {
+    const { result } = renderHook(() => useGame(), { wrapper })
+    act(() =>
+      result.current.startGame({ players: FOUR_PLAYERS.slice(0, 2), mode: 'friends', rounds: 3 })
+    )
+    expect(result.current.awards).toEqual([])
+
+    for (let r = 0; r < 3; r++) {
+      act(() => result.current.handleCategorySelect('heat'))
+      act(() => result.current.submitRating(RATING.good))
+      act(() => result.current.handleCategorySelect('spark'))
+      act(() => result.current.submitRating(RATING.bad))
+      act(() => result.current.submitGroupCard({ mostLikely: 'Bob' }))
+    }
+
+    expect(result.current.phase).toBe('game-over')
+    expect(result.current.awards).toEqual(
+      expect.arrayContaining([
+        { key: 'crowdFavourite', playerName: 'Alice' },
+        { key: 'mostLikely', playerName: 'Bob' },
+      ])
+    )
   })
 })

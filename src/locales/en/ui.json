@@ -95,7 +95,8 @@
     "skip": "⏭ Skip",
     "defaultInstruction": "{{name}}, answer the question",
     "musicInstruction": "{{name}}, your opponent will play the song. Can you guess the artist and title?",
-    "timerLabel": "Seconds"
+    "timerLabel": "Seconds",
+    "surprise": "🎲 → {{icon}} {{category}}"
   },
   "decade": {
     "heading": "{{name}}, choose a decade",
@@ -177,5 +178,12 @@
     "label": "Scores",
     "chip_one": "{{name}}, {{count}} point",
     "chip_other": "{{name}}, {{count}} points"
+  },
+  "prediction": {
+    "banner": "🔮 {{guesser}}, guess first! Say what you think {{answerer}} will answer.",
+    "judgeTitle": "{{answerer}}, how close was {{guesser}}'s guess?",
+    "spotOn": "Spot on",
+    "close": "Close",
+    "wayOff": "Way off"
   }
 }

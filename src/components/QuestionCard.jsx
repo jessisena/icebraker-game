@@ -13,6 +13,8 @@ export default function QuestionCard({
   selectedCategory,
   timerActive,
   onTimerComplete,
+  prediction = null,
+  surpriseSource = null,
 }) {
   const { t, i18n } = useTranslation(['ui', 'categories'])
   const lang = i18n.language
@@ -42,6 +44,26 @@ export default function QuestionCard({
         />
       )}
       <div className={styles.card}>
+        {surpriseSource && (
+          <p className={styles.surprise}>
+            {t('question.surprise', {
+              icon: categories[surpriseSource]?.icon ?? '',
+              category: t(`categories:${surpriseSource}.name`),
+            })}
+          </p>
+        )}
+        {prediction && (
+          <p
+            className={styles.prediction}
+            style={{ borderColor: prediction.guesser.color }}
+            role="status"
+          >
+            {t('prediction.banner', {
+              guesser: prediction.guesser.name,
+              answerer: prediction.answerer.name,
+            })}
+          </p>
+        )}
         <p className={styles.question}>{questionText}</p>
         <p className={styles.explanation}>{explanationText}</p>
         <div
@@ -61,6 +83,11 @@ export default function QuestionCard({
   )
 }
 
+const playerShape = PropTypes.shape({
+  name: PropTypes.string.isRequired,
+  color: PropTypes.string,
+})
+
 QuestionCard.propTypes = {
   currentQuestion: PropTypes.object,
   currentPlayerData: PropTypes.object.isRequired,
@@ -69,4 +96,9 @@ QuestionCard.propTypes = {
   selectedCategory: PropTypes.string,
   timerActive: PropTypes.bool,
   onTimerComplete: PropTypes.func,
+  prediction: PropTypes.shape({
+    guesser: playerShape.isRequired,
+    answerer: playerShape.isRequired,
+  }),
+  surpriseSource: PropTypes.string,
 }

@@ -95,7 +95,8 @@
     "skip": "⏭ Saltar",
     "defaultInstruction": "{{name}}, responde la pregunta",
     "musicInstruction": "{{name}}, tu oponente reproducirá la canción. ¿Puedes adivinar el artista y título?",
-    "timerLabel": "Segundos"
+    "timerLabel": "Segundos",
+    "surprise": "🎲 → {{icon}} {{category}}"
   },
   "decade": {
     "heading": "{{name}}, elige una década",
@@ -177,5 +178,12 @@
     "label": "Marcador",
     "chip_one": "{{name}}, {{count}} punto",
     "chip_other": "{{name}}, {{count}} puntos"
+  },
+  "prediction": {
+    "banner": "🔮 {{guesser}}, ¡adivina primero! Di lo que crees que responderá {{answerer}}.",
+    "judgeTitle": "{{answerer}}, ¿qué tan cerca estuvo {{guesser}}?",
+    "spotOn": "En el blanco",
+    "close": "Cerca",
+    "wayOff": "Ni de lejos"
   }
 }

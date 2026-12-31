@@ -190,12 +190,54 @@
   },
   "awards": {
     "heading": "Awards",
-    "crowdFavourite": { "title": "Crowd favourite", "description": "Most 👍 answers" },
-    "onFire": { "title": "On fire", "description": "Longest run of 👍 in a row" },
-    "explorer": { "title": "Explorer", "description": "Answered in the most categories" },
-    "braveSoul": { "title": "Brave soul", "description": "Most Heat and Shadow questions" },
-    "comeback": { "title": "Comeback", "description": "Biggest climb in the last round" },
-    "mindReader": { "title": "Mind reader", "description": "Most points guessing their partner" },
-    "mostLikely": { "title": "All eyes on you", "description": "Picked most in “Who among us…?”" }
+    "crowdFavourite": {
+      "title": "Crowd favourite",
+      "description": "Most 👍 answers"
+    },
+    "onFire": {
+      "title": "On fire",
+      "description": "Longest run of 👍 in a row"
+    },
+    "explorer": {
+      "title": "Explorer",
+      "description": "Answered in the most categories"
+    },
+    "braveSoul": {
+      "title": "Brave soul",
+      "description": "Most Heat and Shadow questions"
+    },
+    "comeback": {
+      "title": "Comeback",
+      "description": "Biggest climb in the last round"
+    },
+    "mindReader": {
+      "title": "Mind reader",
+      "description": "Most points guessing their partner"
+    },
+    "mostLikely": {
+      "title": "All eyes on you",
+      "description": "Picked most in “Who among us…?”"
+    }
+  },
+  "groupCard": {
+    "eyebrow": "Group card · everyone plays",
+    "formats": {
+      "whoAmongUs": "Who among us…",
+      "wouldYouRather": "Would you rather…",
+      "roundOf": "Round of…"
+    },
+    "instructions": {
+      "whoAmongUs": "On 3, 2, 1, everyone points at the person who fits best.",
+      "whoAmongUsCouples": "On 3, 2, 1, both of you point. Agree and you have an answer; disagree and it's a tie.",
+      "wouldYouRather": "On 3, 2, 1, everyone answers at the same moment. Then defend your choice!",
+      "roundOf": "Take turns naming one, starting with {{name}}. Get stuck or repeat one and you're out."
+    },
+    "pick": {
+      "whoAmongUs": "Who got the most fingers?",
+      "roundOf": "Who's the last one standing? (+2 points)"
+    },
+    "tie": "Tie",
+    "next": "Next",
+    "skip": "Skip card"
   }
 }

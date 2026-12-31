@@ -190,15 +190,54 @@
   },
   "awards": {
     "heading": "Premios",
-    "crowdFavourite": { "title": "Favorito del público", "description": "Más respuestas con 👍" },
-    "onFire": { "title": "En racha", "description": "La racha más larga de 👍 seguidos" },
-    "explorer": { "title": "Espíritu explorador", "description": "Respondió en más categorías" },
-    "braveSoul": { "title": "Alma valiente", "description": "Más preguntas de Fuego y Sombra" },
-    "comeback": { "title": "Remontada", "description": "La mayor subida en la última ronda" },
-    "mindReader": { "title": "Telepatía", "description": "Más puntos adivinando a su pareja" },
+    "crowdFavourite": {
+      "title": "Favorito del público",
+      "description": "Más respuestas con 👍"
+    },
+    "onFire": {
+      "title": "En racha",
+      "description": "La racha más larga de 👍 seguidos"
+    },
+    "explorer": {
+      "title": "Espíritu explorador",
+      "description": "Respondió en más categorías"
+    },
+    "braveSoul": {
+      "title": "Alma valiente",
+      "description": "Más preguntas de Fuego y Sombra"
+    },
+    "comeback": {
+      "title": "Remontada",
+      "description": "La mayor subida en la última ronda"
+    },
+    "mindReader": {
+      "title": "Telepatía",
+      "description": "Más puntos adivinando a su pareja"
+    },
     "mostLikely": {
       "title": "Todas las miradas",
       "description": "Quien más salió en «¿Quién de nosotros…?»"
     }
+  },
+  "groupCard": {
+    "eyebrow": "Carta de grupo · juega toda la mesa",
+    "formats": {
+      "whoAmongUs": "¿Quién de aquí…?",
+      "wouldYouRather": "¿Qué prefieres…?",
+      "roundOf": "Ronda de…"
+    },
+    "instructions": {
+      "whoAmongUs": "A la de 3, 2, 1, todo el mundo señala a quien mejor encaje.",
+      "whoAmongUsCouples": "A la de 3, 2, 1, señaláis a la vez. Si coincidís, ya tenéis respuesta; si no, es empate.",
+      "wouldYouRather": "A la de 3, 2, 1, respondéis a la vez. ¡Luego defended vuestra elección!",
+      "roundOf": "Por turnos, cada cual dice uno, empezando por {{name}}. Si te quedas en blanco o repites, quedas fuera."
+    },
+    "pick": {
+      "whoAmongUs": "¿A quién han señalado más?",
+      "roundOf": "¿Quién ha aguantado hasta el final? (+2 puntos)"
+    },
+    "tie": "Empate",
+    "next": "Siguiente",
+    "skip": "Saltar carta"
   }
 }

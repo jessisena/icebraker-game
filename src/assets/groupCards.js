@@ -437,8 +437,12 @@ export const groupCards = {
     },
     {
       id: 'wyr-18',
-      en: { q: 'Would you rather always know when someone is lying or always be believed?' },
-      es: { q: '¿Qué prefieres: saber siempre cuándo te mienten o que siempre te crean?' },
+      en: {
+        q: 'Would you rather skip all small talk forever or never sit through an awkward silence again?',
+      },
+      es: {
+        q: '¿Qué prefieres: no volver a tener una charla de compromiso o no volver a sufrir un silencio incómodo?',
+      },
     },
     {
       id: 'wyr-19',
@@ -493,8 +497,12 @@ export const groupCards = {
     },
     {
       id: 'wyr-28',
-      en: { q: 'Would you rather relive your best day once more or erase your worst day?' },
-      es: { q: '¿Qué prefieres: revivir tu mejor día una vez más o borrar tu peor día?' },
+      en: {
+        q: 'Would you rather always have the perfect comeback or never feel embarrassed again?',
+      },
+      es: {
+        q: '¿Qué prefieres: tener siempre la respuesta perfecta o no volver a pasar vergüenza?',
+      },
     },
     {
       id: 'wyr-29',

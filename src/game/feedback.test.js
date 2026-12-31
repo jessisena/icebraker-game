@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import i18n from '../i18n'
-import { RATING } from '../data/ratings'
+import { RATING, ENTRY_KIND } from '../data/ratings'
 import { rankPlayers } from './scoring'
 import { feedbackMessage } from './feedback'
 
@@ -9,8 +9,18 @@ const roster = (...names) => names.map((name) => ({ name, avatar: 'eye', color: 
 const TRIO = roster('Ana', 'Ben', 'Cleo')
 const PAIR = roster('Ana', 'Ben')
 
-function vote(players, ratings, name, value) {
-  const next = { ...ratings, [name]: [...(ratings[name] ?? []), value] }
+const answer = (value) => ({
+  value,
+  category: 'spark',
+  questionId: 'spark-1',
+  kind: ENTRY_KIND.answer,
+})
+const asEntries = (values) =>
+  Object.fromEntries(Object.entries(values).map(([name, list]) => [name, list.map(answer)]))
+
+function vote(players, values, name, value) {
+  const ratings = asEntries(values)
+  const next = { ...ratings, [name]: [...(ratings[name] ?? []), answer(value)] }
   return [rankPlayers(players, ratings), rankPlayers(players, next)]
 }
 

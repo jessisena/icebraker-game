@@ -86,7 +86,8 @@
     "skip": "⏭ Saltar",
     "defaultInstruction": "{{name}}, responde la pregunta",
     "musicInstruction": "{{name}}, tu oponente reproducirá la canción. ¿Puedes adivinar el artista y título?",
-    "timerLabel": "Segundos"
+    "timerLabel": "Segundos",
+    "surprise": "🎲 → {{icon}} {{category}}"
   },
   "decade": {
     "heading": "{{name}}, elige una década",
@@ -157,5 +158,12 @@
     "deckHeading": "{{name}}, elige tu carta",
     "colorHeading": "Y un color",
     "takenBy": "{{label}}, ya es de {{owner}}"
+  },
+  "prediction": {
+    "banner": "🔮 {{guesser}}, ¡adivina primero! Di lo que crees que responderá {{answerer}}.",
+    "judgeTitle": "{{answerer}}, ¿qué tan cerca estuvo {{guesser}}?",
+    "spotOn": "En el blanco",
+    "close": "Cerca",
+    "wayOff": "Ni de lejos"
   }
 }

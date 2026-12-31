@@ -86,7 +86,8 @@
     "skip": "⏭ Skip",
     "defaultInstruction": "{{name}}, answer the question",
     "musicInstruction": "{{name}}, your opponent will play the song. Can you guess the artist and title?",
-    "timerLabel": "Seconds"
+    "timerLabel": "Seconds",
+    "surprise": "🎲 → {{icon}} {{category}}"
   },
   "decade": {
     "heading": "{{name}}, choose a decade",
@@ -157,5 +158,12 @@
     "deckHeading": "{{name}}, pick your card",
     "colorHeading": "And a color",
     "takenBy": "{{label}}, taken by {{owner}}"
+  },
+  "prediction": {
+    "banner": "🔮 {{guesser}}, guess first! Say what you think {{answerer}} will answer.",
+    "judgeTitle": "{{answerer}}, how close was {{guesser}}'s guess?",
+    "spotOn": "Spot on",
+    "close": "Close",
+    "wayOff": "Way off"
   }
 }

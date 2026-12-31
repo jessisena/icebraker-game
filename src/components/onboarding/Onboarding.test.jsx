@@ -1,4 +1,4 @@
-import { render, screen, act } from '@testing-library/react'
+import { render, screen, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { I18nextProvider } from 'react-i18next'
@@ -256,6 +256,7 @@ describe('Onboarding — happy path', () => {
     expect(arg.players[1].name).toBe('Bob')
     expect(arg.players[0].avatar).toBeTruthy()
     expect(arg.players[0].color).toBeTruthy()
+    expect(arg.rounds).toBe(5)
   })
 
   it('calls onComplete with 4 players in friends mode', async () => {
@@ -488,5 +489,70 @@ describe('Onboarding — identity picker (cards and colors)', () => {
     expect(screen.getByRole('radio', { name: 'The Hand, taken by Player 1' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Saffron, taken by Player 1' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'The Key, taken by Player 2' })).toBeInTheDocument()
+  })
+})
+
+describe('Onboarding — game length', () => {
+  beforeEach(() => {
+    i18n.changeLanguage('en')
+  })
+
+  async function reachRoster(user) {
+    await user.click(screen.getByRole('button', { name: /friends/i }))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    await screen.findByText(/step 2 of 2/i)
+  }
+
+  it('offers 3, 5 and 8 rounds with 5 selected', async () => {
+    const user = userEvent.setup()
+    renderOnboarding()
+    await reachRoster(user)
+
+    const group = screen.getByRole('group', { name: /game length/i })
+    const radios = within(group).getAllByRole('radio')
+    expect(radios.map((r) => r.value)).toEqual(['3', '5', '8'])
+    expect(within(group).getByRole('radio', { name: /5/ })).toBeChecked()
+    expect(screen.getByText(/5 rounds: everyone answers 5 times/i)).toBeInTheDocument()
+  })
+
+  it('passes the chosen rounds to onComplete', async () => {
+    const onComplete = vi.fn()
+    const user = userEvent.setup()
+    renderOnboarding(onComplete)
+    await reachRoster(user)
+
+    await user.click(screen.getByRole('radio', { name: /8/ }))
+    await fillExpandedName(user, 'Alice')
+    await expandRow(user, 2)
+    await fillExpandedName(user, 'Bob')
+    await user.click(screen.getByRole('button', { name: /let's play/i }))
+
+    expect(onComplete.mock.calls[0][0].rounds).toBe(8)
+  })
+
+  it('keeps the chosen rounds after going back to the mode step', async () => {
+    const user = userEvent.setup()
+    renderOnboarding()
+    await reachRoster(user)
+
+    await user.click(screen.getByRole('radio', { name: /3/ }))
+    await user.click(screen.getByRole('button', { name: /back/i }))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    await screen.findByText(/step 2 of 2/i)
+
+    expect(screen.getByRole('radio', { name: /3/ })).toBeChecked()
+  })
+
+  it('labels the options in Spanish', async () => {
+    i18n.changeLanguage('es')
+    const user = userEvent.setup()
+    renderOnboarding()
+    await user.click(screen.getByRole('button', { name: /amigos/i }))
+    await user.click(screen.getByRole('button', { name: /siguiente/i }))
+
+    expect(
+      await screen.findByRole('group', { name: /duración de la partida/i })
+    ).toBeInTheDocument()
+    expect(screen.getByText(/noche larga/i)).toBeInTheDocument()
   })
 })

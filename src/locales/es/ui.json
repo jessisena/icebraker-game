@@ -35,6 +35,15 @@
       "turquoise": "Turquesa",
       "amethyst": "Amatista",
       "rose": "Rosa"
+    },
+    "rounds": {
+      "label": "Duración de la partida",
+      "hint": {
+        "3": "Rápida",
+        "5": "Clásica",
+        "8": "Noche larga"
+      },
+      "helper": "{{n}} rondas: cada persona responde {{n}} veces"
     }
   },
   "game": {
@@ -158,6 +167,17 @@
     "deckHeading": "{{name}}, elige tu carta",
     "colorHeading": "Y un color",
     "takenBy": "{{label}}, ya es de {{owner}}"
+  },
+  "feedback": {
+    "points_one": "+{{count}} punto para {{name}}",
+    "points_other": "+{{count}} puntos para {{name}}",
+    "zero": "Esta vez no sumaste, {{name}}. ¡A por la próxima!",
+    "takesLead": "+{{points}} · ¡{{name}} se pone en cabeza!"
+  },
+  "scoreStrip": {
+    "label": "Marcador",
+    "chip_one": "{{name}}, {{count}} punto",
+    "chip_other": "{{name}}, {{count}} puntos"
   },
   "prediction": {
     "banner": "🔮 {{guesser}}, ¡adivina primero! Di lo que crees que responderá {{answerer}}.",

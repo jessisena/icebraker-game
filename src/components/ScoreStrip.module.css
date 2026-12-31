@@ -1,0 +1,46 @@
+/* Six chips fit a 360px phone in one row (6 × 44px + gaps); wraps if narrower */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 44px;
+  padding: var(--space-1) var(--space-2);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
+}
+
+/* Thicker ring and raised fill mark the turn without relying on hue alone */
+.current {
+  background-color: var(--surface-raised);
+  border-color: currentColor;
+  box-shadow: 0 0 0 1px currentColor;
+}
+
+.glyph {
+  width: 24px;
+  height: 24px;
+}
+
+.total {
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--text);
+}
